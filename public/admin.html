@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>לוח ניהול אורחים | אישורי הגעה</title>
+  <title>לוח ניהול חתונה | מאגר מוזמנים ושליחת הזמנות</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,8 +22,8 @@
           <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
         </svg>
       </div>
-      <h1 id="lock-title">כניסה ללוח הניהול</h1>
-      <p>אזור זה מיועד למארגני האירוע בלבד. הזינו את סיסמת הניהול כדי להמשיך.</p>
+      <h1 id="lock-title">כניסה ללוח ניהול החתונה</h1>
+      <p>אזור זה מיועד לבעלי השמחה בלבד. הזינו את סיסמת הניהול כדי להמשיך.</p>
 
       <form id="passcode-form" novalidate>
         <div class="form-group">
@@ -40,18 +40,81 @@
           >
           <span id="passcode-error" class="field-error" role="alert"></span>
         </div>
-        <button type="submit" class="btn btn-primary btn-full">פתיחת לוח הבקרה</button>
+        <button type="submit" class="btn btn-primary btn-full">פתיחת לוח הניהול</button>
       </form>
     </div>
   </div>
 
   <!-- ================================================================
-       לוח הניהול הראשי (מוסתר עד להזנת הסיסמה)
+       אשף שליחת הודעות וואטסאפ רציפה לכל המאגר (Batch Sender Modal)
+       ================================================================ -->
+  <div id="batch-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="batch-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="batch-title">שליחת הזמנות בוואטסאפ</h2>
+        <button type="button" id="batch-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
+      </div>
+
+      <div id="batch-active-view">
+        <p id="batch-counter-text" class="template-tip"></p>
+        <div class="batch-progress-bar">
+          <div id="batch-progress-fill" class="batch-progress-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="batch-guest-box">
+          <div class="batch-guest-top">
+            <span id="batch-guest-name" class="batch-guest-name"></span>
+            <span id="batch-guest-phone" class="batch-guest-phone"></span>
+          </div>
+          <span class="field-hint">ההודעה שתיפתח בוואטסאפ עם הקישור האישי של המוזמן:</span>
+        </div>
+
+        <div id="batch-message-preview" class="batch-message-box"></div>
+
+        <div class="batch-actions">
+          <a
+            id="batch-send-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-whatsapp btn-lg btn-full"
+          >
+            פתח וואטסאפ ועבור למוזמן הבא
+          </a>
+
+          <div class="batch-secondary-actions">
+            <button type="button" id="batch-skip-btn" class="btn btn-secondary btn-sm">
+              דלג למוזמן הבא
+            </button>
+            <button type="button" id="batch-stop-btn" class="btn btn-secondary btn-sm">
+              עצור שליחה
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="batch-done-view" class="state-panel hidden">
+        <div class="confirmation-icon" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h2>סבב השליחה הושלם!</h2>
+        <p id="batch-done-summary" style="margin-bottom: 18px;"></p>
+        <button type="button" id="batch-done-close-btn" class="btn btn-primary btn-full">
+          חזרה ללוח הניהול
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       לוח הניהול הראשי
        ================================================================ -->
   <main id="admin-dashboard" class="admin-wrapper hidden">
     <header class="admin-header">
       <div class="admin-title-group">
-        <h1>לוח ניהול אישורי הגעה</h1>
+        <h1>ניהול מוזמנים ואישורי הגעה</h1>
         <div id="connection-status" class="live-badge">
           <span class="live-dot" aria-hidden="true"></span>
           <span>מתחבר למסד הנתונים...</span>
@@ -59,9 +122,6 @@
       </div>
 
       <div class="admin-header-actions">
-        <a href="index.html" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">
-          צפייה בדף ההזמנה
-        </a>
         <button type="button" id="lock-btn" class="btn btn-secondary btn-sm">
           נעילה
         </button>
@@ -70,11 +130,11 @@
 
     <div id="dashboard-alert" class="alert alert-error hidden" role="alert"></div>
 
-    <!-- כרטיסי סיכום בזמן אמת -->
-    <section class="stats-grid" aria-label="סיכום נתוני אורחים">
+    <!-- 1. כרטיסי סיכום בזמן אמת -->
+    <section class="stats-grid" aria-label="סטטיסטיקות חתונה בזמן אמת">
       <article class="stat-card">
         <div class="stat-card-top">
-          <span class="stat-label">סה״כ אורחים מגיעים</span>
+          <span class="stat-label">סה״כ מגיעים בפועל</span>
           <div class="stat-icon" aria-hidden="true">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -84,13 +144,13 @@
             </svg>
           </div>
         </div>
-        <div id="stat-total-guests" class="stat-value">0</div>
-        <span class="stat-sub">סכום כמות המגיעים בכל האישורים</span>
+        <div id="stat-total-headcount" class="stat-value">0</div>
+        <span id="stat-adults-children" class="stat-sub">מבוגרים: 0 | ילדים: 0</span>
       </article>
 
       <article class="stat-card">
         <div class="stat-card-top">
-          <span class="stat-label">סה״כ אישורי הגעה</span>
+          <span class="stat-label">מוזמנים במאגר</span>
           <div class="stat-icon gold" aria-hidden="true">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
@@ -98,13 +158,17 @@
             </svg>
           </div>
         </div>
-        <div id="stat-total-rsvps" class="stat-value">0</div>
-        <span class="stat-sub">מספר טפסים שנשלחו</span>
+        <div id="stat-total-invited" class="stat-value">0</div>
+        <div class="status-breakdown">
+          <span class="status-badge status-attending">מגיעים: <strong id="stat-attending-count">0</strong></span>
+          <span class="status-badge status-declined">לא מגיעים: <strong id="stat-declined-count">0</strong></span>
+          <span class="status-badge status-pending">טרם ענו: <strong id="stat-pending-count">0</strong></span>
+        </div>
       </article>
 
       <article class="stat-card dietary-card">
         <div class="stat-card-top">
-          <span class="stat-label">התפלגות רגישויות והעדפות תזונה (לפי אישורים)</span>
+          <span class="stat-label">רגישויות והעדפות תזונה (מבין המגיעים)</span>
         </div>
         <div id="stat-dietary-breakdown" class="dietary-breakdown">
           <span class="dietary-pill">צמחוני: <strong>0</strong></span>
@@ -116,35 +180,117 @@
       </article>
     </section>
 
-    <!-- תבנית הודעת וואטסאפ הניתנת לעריכה -->
+    <!-- 2. הוספת מוזמנים למאגר (בודד או הדבקה מרובה) -->
+    <section class="card" aria-labelledby="add-guest-heading">
+      <div class="template-header">
+        <h2 id="add-guest-heading">הוספת מוזמנים למאגר</h2>
+        <button type="button" id="toggle-bulk-btn" class="btn btn-secondary btn-sm">
+          הוספת הרבה מוזמנים בבת אחת
+        </button>
+      </div>
+
+      <div id="add-guest-feedback" class="alert hidden" role="status"></div>
+
+      <form id="add-guest-form" class="add-guest-grid" novalidate>
+        <div>
+          <label for="new-guest-name" class="form-label">שם מלא <span class="required-star">*</span></label>
+          <input
+            type="text"
+            id="new-guest-name"
+            class="form-control"
+            placeholder="לדוגמה: גיא כהן"
+            required
+            maxlength="100"
+          >
+        </div>
+
+        <div>
+          <label for="new-guest-phone" class="form-label">מספר טלפון <span class="required-star">*</span></label>
+          <input
+            type="tel"
+            id="new-guest-phone"
+            class="form-control"
+            dir="ltr"
+            inputmode="tel"
+            placeholder="050-1234567"
+            required
+            maxlength="20"
+          >
+        </div>
+
+        <button type="submit" id="add-guest-btn" class="btn btn-primary">
+          + הוסף למאגר
+        </button>
+      </form>
+
+      <!-- הדבקה מרובה (מוסתר כברירת מחדל) -->
+      <div id="bulk-import-box" class="bulk-import-box hidden">
+        <label for="bulk-guests-input" class="form-label">
+          הדבקת רשימת מוזמנים (שורה לכל מוזמן: שם מלא, טלפון — אפשר גם להעתיק ישירות מאקסל)
+        </label>
+        <textarea
+          id="bulk-guests-input"
+          class="form-control"
+          rows="4"
+          placeholder="גיא כהן, 050-1234567&#10;דנה לוי, 052-7654321&#10;עומר מזרחי - 0549876543"
+        ></textarea>
+        <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" id="bulk-import-btn" class="btn btn-primary btn-sm">
+            ייבוא כל הרשימה למאגר
+          </button>
+          <button type="button" id="bulk-cancel-btn" class="btn btn-secondary btn-sm">
+            ביטול
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. תבנית הודעת הוואטסאפ + כפתור שליחה לכל המאגר -->
     <section class="card" aria-labelledby="template-heading">
       <div class="template-header">
-        <h2 id="template-heading">תבנית הודעת וואטסאפ לאורחים</h2>
+        <h2 id="template-heading">הודעת ההזמנה בוואטסאפ ושליחה למאגר</h2>
         <button type="button" id="reset-template-btn" class="btn btn-secondary btn-sm">
           איפוס לברירת מחדל
         </button>
       </div>
       <p class="template-tip">
-        השתמשו בתגית <span class="code-chip">{name}</span> והמערכת תחליף אותה אוטומטית בשם המלא של כל אורח בעת השליחה.
+        המערכת תחליף אוטומטית את <span class="code-chip">{name}</span> בשם של כל מוזמן ואת
+        <span class="code-chip">{link}</span> בקישור האישי שלו (שמזהה אותו מראש בלי שיצטרך למלא שם וטלפון).
       </p>
 
       <label for="whatsapp-template" class="sr-only">תבנית הודעת וואטסאפ</label>
       <textarea
         id="whatsapp-template"
         class="form-control"
-        rows="3"
+        rows="4"
       ></textarea>
 
       <div class="template-preview">
-        <span class="template-preview-label">תצוגה מקדימה להודעה:</span>
+        <span class="template-preview-label">תצוגה מקדימה לדוגמה:</span>
         <span id="template-preview-text"></span>
+      </div>
+
+      <!-- פס שליחה לכל המאגר בלחיצה אחת -->
+      <div class="broadcast-bar">
+        <div class="broadcast-bar-text">
+          <h3>שליחת ההזמנה לכל המאגר</h3>
+          <p>לוחצים פעם אחת — והמערכת תעביר אותך אוטומטית ממוזמן למוזמן בוואטסאפ עם ההודעה והלינק האישי שלו.</p>
+        </div>
+        <div class="broadcast-bar-actions">
+          <button type="button" id="send-all-unsent-btn" class="btn btn-whatsapp">
+            שלח לכל מי שטרם קיבל (0)
+          </button>
+          <button type="button" id="send-all-pending-btn" class="btn btn-secondary">
+            שלח תזכורת למי שטרם ענה (0)
+          </button>
+        </div>
       </div>
     </section>
 
-    <!-- טבלת האורחים -->
+    <!-- 4. טבלת מאגר המוזמנים -->
     <section class="card" aria-labelledby="guests-heading">
       <div class="table-toolbar">
-        <h2 id="guests-heading">רשימת אורחים (<span id="visible-count">0</span>)</h2>
+        <h2 id="guests-heading">מאגר המוזמנים (<span id="visible-count">0</span>)</h2>
 
         <div class="table-filters">
           <input
@@ -152,8 +298,15 @@
             id="search-input"
             class="form-control search-input"
             placeholder="חיפוש לפי שם, טלפון או הערה..."
-            aria-label="חיפוש אורחים"
+            aria-label="חיפוש מוזמנים"
           >
+          <select id="status-filter" class="form-control filter-select" aria-label="סינון לפי סטטוס">
+            <option value="">כל הסטטוסים</option>
+            <option value="attending">מגיעים</option>
+            <option value="declined">לא מגיעים</option>
+            <option value="pending">טרם ענו</option>
+            <option value="unsent">טרם נשלחה הזמנה</option>
+          </select>
           <select id="dietary-filter" class="form-control filter-select" aria-label="סינון לפי תזונה">
             <option value="">כל סוגי התזונה</option>
             <option value="ללא הגבלה">ללא הגבלה</option>
@@ -169,9 +322,9 @@
         <table class="guests-table">
           <thead>
             <tr>
-              <th>שם מלא</th>
+              <th>שם מלא וסטטוס</th>
               <th>טלפון</th>
-              <th>כמות</th>
+              <th>מבוגרים / ילדים</th>
               <th>תזונה / הערות</th>
               <th>פעולות</th>
             </tr>
@@ -180,7 +333,7 @@
         </table>
 
         <div id="empty-state" class="empty-state hidden">
-          <p id="empty-state-text">עדיין לא התקבלו אישורי הגעה.</p>
+          <p id="empty-state-text">המאגר ריק כרגע. הוסף מוזמנים למעלה כדי להתחיל!</p>
         </div>
       </div>
     </section>
@@ -191,9 +344,12 @@
     import {
       getFirestore,
       collection,
-      onSnapshot,
+      addDoc,
+      updateDoc,
       deleteDoc,
-      doc
+      doc,
+      onSnapshot,
+      serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     // =========================================================================
@@ -201,14 +357,16 @@
     // =========================================================================
     const ADMIN_PASSCODE = "1234";
 
-    // תבנית הודעת וואטסאפ ברירת מחדל
+    // כתובת ברירת מחדל של האתר (משמשת רק אם פותחים את הקובץ מקומית ללא שרת)
+    const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
+
+    // תבנית הודעת וואטסאפ ברירת מחדל עם {name} ו-{link}
     const DEFAULT_WHATSAPP_TEMPLATE =
-      "היי {name}! איזה כיף שאתם מגיעים לחתונה שלנו! האירוע מתקיים היום, מחכים לראות אתכם. מיקום: [להכניס מיקום]";
+      "היי {name}! 💍\nאנחנו מתחתנים ונשמח ממש לחגוג איתך!\nלאישור הגעה מהיר לחץ/י על הקישור האישי שלך:\n{link}";
 
     const STORAGE_KEYS = {
-      UNLOCKED: "rsvp_admin_unlocked",
-      TEMPLATE: "rsvp_admin_wa_template",
-      SENT_IDS: "rsvp_admin_wa_sent_ids"
+      UNLOCKED: "wedding_admin_unlocked",
+      TEMPLATE: "wedding_admin_wa_template_v2"
     };
 
     // Your web app's Firebase configuration
@@ -235,63 +393,94 @@
     const connectionStatus = document.getElementById("connection-status");
     const dashboardAlert = document.getElementById("dashboard-alert");
 
-    const statTotalGuests = document.getElementById("stat-total-guests");
-    const statTotalRsvps = document.getElementById("stat-total-rsvps");
+    // Stats Elements
+    const statTotalHeadcount = document.getElementById("stat-total-headcount");
+    const statAdultsChildren = document.getElementById("stat-adults-children");
+    const statTotalInvited = document.getElementById("stat-total-invited");
+    const statAttendingCount = document.getElementById("stat-attending-count");
+    const statDeclinedCount = document.getElementById("stat-declined-count");
+    const statPendingCount = document.getElementById("stat-pending-count");
     const statDietaryBreakdown = document.getElementById("stat-dietary-breakdown");
 
+    // Add Guest Elements
+    const addGuestForm = document.getElementById("add-guest-form");
+    const newGuestNameInput = document.getElementById("new-guest-name");
+    const newGuestPhoneInput = document.getElementById("new-guest-phone");
+    const addGuestBtn = document.getElementById("add-guest-btn");
+    const addGuestFeedback = document.getElementById("add-guest-feedback");
+    const toggleBulkBtn = document.getElementById("toggle-bulk-btn");
+    const bulkImportBox = document.getElementById("bulk-import-box");
+    const bulkGuestsInput = document.getElementById("bulk-guests-input");
+    const bulkImportBtn = document.getElementById("bulk-import-btn");
+    const bulkCancelBtn = document.getElementById("bulk-cancel-btn");
+
+    // Template & Broadcast Elements
     const templateTextarea = document.getElementById("whatsapp-template");
     const templatePreviewText = document.getElementById("template-preview-text");
     const resetTemplateBtn = document.getElementById("reset-template-btn");
+    const sendAllUnsentBtn = document.getElementById("send-all-unsent-btn");
+    const sendAllPendingBtn = document.getElementById("send-all-pending-btn");
 
+    // Batch Modal Elements
+    const batchModal = document.getElementById("batch-modal");
+    const batchCloseBtn = document.getElementById("batch-close-btn");
+    const batchActiveView = document.getElementById("batch-active-view");
+    const batchDoneView = document.getElementById("batch-done-view");
+    const batchCounterText = document.getElementById("batch-counter-text");
+    const batchProgressFill = document.getElementById("batch-progress-fill");
+    const batchGuestName = document.getElementById("batch-guest-name");
+    const batchGuestPhone = document.getElementById("batch-guest-phone");
+    const batchMessagePreview = document.getElementById("batch-message-preview");
+    const batchSendLink = document.getElementById("batch-send-link");
+    const batchSkipBtn = document.getElementById("batch-skip-btn");
+    const batchStopBtn = document.getElementById("batch-stop-btn");
+    const batchDoneSummary = document.getElementById("batch-done-summary");
+    const batchDoneCloseBtn = document.getElementById("batch-done-close-btn");
+
+    // Table Elements
     const searchInput = document.getElementById("search-input");
+    const statusFilter = document.getElementById("status-filter");
     const dietaryFilter = document.getElementById("dietary-filter");
     const visibleCountEl = document.getElementById("visible-count");
     const guestsTbody = document.getElementById("guests-tbody");
     const emptyState = document.getElementById("empty-state");
     const emptyStateText = document.getElementById("empty-state-text");
 
-    // Application State
+    // App State
     let allGuests = [];
-    let unsubscribeRsvps = null;
-    let sentGuestIds = loadSentIds();
+    let unsubscribeGuests = null;
+    let batchQueue = [];
+    let batchIndex = 0;
+    let batchSentCount = 0;
 
     // =========================================================================
-    // תבנית וואטסאפ ופורמט טלפון ישראלי
+    // כלי עזר לטלפון ישראלי, לינק אישי והודעת וואטסאפ
     // =========================================================================
 
-    function initTemplate() {
-      const savedTemplate = localStorage.getItem(STORAGE_KEYS.TEMPLATE);
-      templateTextarea.value = savedTemplate !== null ? savedTemplate : DEFAULT_WHATSAPP_TEMPLATE;
-      updateTemplatePreview();
-    }
-
-    function loadSentIds() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.SENT_IDS) || "[]");
-        return new Set(Array.isArray(parsed) ? parsed : []);
-      } catch {
-        return new Set();
+    function getSiteBaseUrl() {
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        return window.location.origin;
       }
+      return FALLBACK_SITE_URL;
     }
 
-    function markGuestAsSent(guestId) {
-      sentGuestIds.add(guestId);
-      try {
-        localStorage.setItem(STORAGE_KEYS.SENT_IDS, JSON.stringify([...sentGuestIds]));
-      } catch {
-        // התעלמות משגיאת אחסון מקומי (למשל גלישה פרטית)
-      }
+    function getPersonalInviteLink(guestId) {
+      return `${getSiteBaseUrl()}/?g=${encodeURIComponent(guestId)}`;
     }
 
-    /**
-     * המרת מספר טלפון ישראלי לפורמט בינלאומי עבור WhatsApp (wa.me)
-     * דוגמאות:
-     *   "054-1234567"  -> "972541234567"
-     *   "0541234567"   -> "972541234567"
-     *   "+972-54-1234567" -> "972541234567"
-     */
+    function normalizePhoneDigits(rawPhone) {
+      return String(rawPhone || "").replace(/\D/g, "");
+    }
+
+    function isValidIsraeliPhone(rawPhone) {
+      const digits = normalizePhoneDigits(rawPhone);
+      if (/^05\d{8}$/.test(digits) || /^9725\d{8}$/.test(digits)) return true;
+      if (/^0[23489]\d{7}$/.test(digits) || /^972[23489]\d{7}$/.test(digits)) return true;
+      return false;
+    }
+
     function formatPhoneForWhatsApp(rawPhone) {
-      const digits = String(rawPhone || "").replace(/\D/g, "");
+      const digits = normalizePhoneDigits(rawPhone);
       if (!digits) return "";
       if (digits.startsWith("00972")) {
         return "972" + digits.slice(5);
@@ -302,23 +491,182 @@
       return digits;
     }
 
+    function buildPersonalizedMessage(guest) {
+      const template = templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE;
+      const personalLink = getPersonalInviteLink(guest.id);
+      return template
+        .replaceAll("{name}", guest.fullName || "")
+        .replaceAll("{link}", personalLink);
+    }
+
     function buildWhatsAppUrl(guest) {
       const formattedPhone = formatPhoneForWhatsApp(guest.phone);
-      const template = templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE;
-      const personalizedMessage = template.replaceAll("{name}", guest.fullName || "");
-      const encodedMessage = encodeURIComponent(personalizedMessage);
+      const encodedMessage = encodeURIComponent(buildPersonalizedMessage(guest));
       return `https://wa.me/${formattedPhone}?text=${encodedMessage}`;
     }
 
+    function showAddFeedback(message, isError = false) {
+      addGuestFeedback.textContent = message;
+      addGuestFeedback.className = isError ? "alert alert-error" : "alert alert-success";
+      addGuestFeedback.classList.remove("hidden");
+    }
+
+    function hideAddFeedback() {
+      addGuestFeedback.classList.add("hidden");
+    }
+
+    // =========================================================================
+    // הוספת מוזמן בודד וייבוא מרובה למאגר
+    // =========================================================================
+
+    async function createGuestRecord(fullName, phone) {
+      await addDoc(collection(db, "guests"), {
+        fullName,
+        phone,
+        status: "pending",
+        adultsCount: 0,
+        childrenCount: 0,
+        dietary: "ללא הגבלה",
+        notes: "",
+        invitationSent: false,
+        invitedAt: null,
+        respondedAt: null,
+        createdAt: serverTimestamp()
+      });
+    }
+
+    addGuestForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideAddFeedback();
+
+      const fullName = newGuestNameInput.value.trim();
+      const phone = newGuestPhoneInput.value.trim();
+
+      if (fullName.length < 2) {
+        showAddFeedback("אנא הזינו שם מלא (לפחות 2 תווים).", true);
+        newGuestNameInput.focus();
+        return;
+      }
+
+      if (!isValidIsraeliPhone(phone)) {
+        showAddFeedback("אנא הזינו מספר טלפון ישראלי תקין (לדוגמה: 050-1234567).", true);
+        newGuestPhoneInput.focus();
+        return;
+      }
+
+      const normalizedNew = formatPhoneForWhatsApp(phone);
+      const duplicate = allGuests.find((g) => formatPhoneForWhatsApp(g.phone) === normalizedNew);
+      if (duplicate) {
+        showAddFeedback(`המספר הזה כבר קיים במאגר תחת השם "${duplicate.fullName}".`, true);
+        return;
+      }
+
+      addGuestBtn.disabled = true;
+      addGuestBtn.textContent = "מוסיף...";
+
+      try {
+        await createGuestRecord(fullName, phone);
+        newGuestNameInput.value = "";
+        newGuestPhoneInput.value = "";
+        newGuestNameInput.focus();
+        showAddFeedback(`"${fullName}" נוסף למאגר בהצלחה!`, false);
+      } catch (error) {
+        console.error("Error adding guest:", error);
+        showAddFeedback("אירעה שגיאה בהוספת המוזמן. בדקו את כללי ה-Firestore והחיבור לאינטרנט.", true);
+      } finally {
+        addGuestBtn.disabled = false;
+        addGuestBtn.textContent = "+ הוסף למאגר";
+      }
+    });
+
+    toggleBulkBtn.addEventListener("click", () => {
+      bulkImportBox.classList.toggle("hidden");
+      if (!bulkImportBox.classList.contains("hidden")) {
+        bulkGuestsInput.focus();
+      }
+    });
+
+    bulkCancelBtn.addEventListener("click", () => {
+      bulkImportBox.classList.add("hidden");
+      bulkGuestsInput.value = "";
+    });
+
+    bulkImportBtn.addEventListener("click", async () => {
+      hideAddFeedback();
+      const rawText = bulkGuestsInput.value.trim();
+      if (!rawText) {
+        showAddFeedback("אנא הדביקו לפחות שורה אחת של שם ומספר טלפון.", true);
+        return;
+      }
+
+      const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
+      const toAdd = [];
+      let skippedCount = 0;
+
+      for (const line of lines) {
+        // מחפש מספר טלפון בשורה (תומך בפסיק, טאב, מקף או רווח)
+        const phoneMatch = line.match(/(\+?972[\s\-]?\d[\d\s\-]{7,9}|0\d[\d\s\-]{7,9})/);
+        if (!phoneMatch) {
+          skippedCount += 1;
+          continue;
+        }
+        const phone = phoneMatch[0].trim();
+        const name = line
+          .replace(phoneMatch[0], "")
+          .replace(/^[\s,\-–—|;:]+|[\s,\-–—|;:]+$/g, "")
+          .trim();
+
+        const formatted = formatPhoneForWhatsApp(phone);
+        if (name.length < 2 || !isValidIsraeliPhone(phone) || existingPhones.has(formatted)) {
+          skippedCount += 1;
+          continue;
+        }
+
+        existingPhones.add(formatted);
+        toAdd.push({ name, phone });
+      }
+
+      if (toAdd.length === 0) {
+        showAddFeedback("לא נמצאו שורות חדשות תקינות לייבוא (בדקו שיש שם ומספר ישראלי בכל שורה).", true);
+        return;
+      }
+
+      bulkImportBtn.disabled = true;
+      bulkImportBtn.textContent = `מייבא ${toAdd.length} מוזמנים...`;
+
+      try {
+        await Promise.all(toAdd.map((item) => createGuestRecord(item.name, item.phone)));
+        bulkGuestsInput.value = "";
+        bulkImportBox.classList.add("hidden");
+        const skipMsg = skippedCount > 0 ? ` (${skippedCount} שורות דולגו כי היו לא תקינות או כפולות)` : "";
+        showAddFeedback(`נוספו ${toAdd.length} מוזמנים למאגר בהצלחה!${skipMsg}`, false);
+      } catch (error) {
+        console.error("Bulk import error:", error);
+        showAddFeedback("אירעה שגיאה בייבוא הרשימה. אנא נסו שוב.", true);
+      } finally {
+        bulkImportBtn.disabled = false;
+        bulkImportBtn.textContent = "ייבוא כל הרשימה למאגר";
+      }
+    });
+
+    // =========================================================================
+    // תבנית הודעה + שליחה רציפה לכל המאגר (Batch Sender)
+    // =========================================================================
+
+    function initTemplate() {
+      const saved = localStorage.getItem(STORAGE_KEYS.TEMPLATE);
+      templateTextarea.value = saved !== null ? saved : DEFAULT_WHATSAPP_TEMPLATE;
+      updateTemplatePreview();
+    }
+
     function updateTemplatePreview() {
-      const sampleName = allGuests[0]?.fullName || "ישראל ישראלי";
-      const template = templateTextarea.value || "";
-      templatePreviewText.textContent = template.replaceAll("{name}", sampleName);
+      const sampleGuest = allGuests[0] || { id: "example123", fullName: "גיא כהן" };
+      templatePreviewText.textContent = buildPersonalizedMessage(sampleGuest);
     }
 
     function refreshAllWhatsAppLinks() {
-      const links = guestsTbody.querySelectorAll("a[data-guest-id]");
-      links.forEach((link) => {
+      guestsTbody.querySelectorAll("a[data-guest-id]").forEach((link) => {
         const guest = allGuests.find((g) => g.id === link.dataset.guestId);
         if (guest) {
           link.href = buildWhatsAppUrl(guest);
@@ -341,70 +689,176 @@
       try {
         localStorage.removeItem(STORAGE_KEYS.TEMPLATE);
       } catch {
-        // התעלמות משגיאת אחסון מקומי
+        // התעלמות
       }
       updateTemplatePreview();
       refreshAllWhatsAppLinks();
     });
 
-    // =========================================================================
-    // עדכון כרטיסי הסיכום והטבלה בזמן אמת
-    // =========================================================================
-
-    function formatCreatedAt(createdAt) {
-      if (!createdAt || typeof createdAt.toDate !== "function") {
-        return "";
-      }
+    async function markInvitationSent(guestId) {
       try {
-        return new Intl.DateTimeFormat("he-IL", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit"
-        }).format(createdAt.toDate());
-      } catch {
-        return "";
+        await updateDoc(doc(db, "guests", guestId), {
+          invitationSent: true,
+          invitedAt: serverTimestamp()
+        });
+      } catch (error) {
+        console.error("Error marking invitation sent:", error);
       }
     }
 
+    function openBatchModal(guestsList) {
+      if (!guestsList.length) return;
+      batchQueue = [...guestsList];
+      batchIndex = 0;
+      batchSentCount = 0;
+      batchActiveView.classList.remove("hidden");
+      batchDoneView.classList.add("hidden");
+      renderCurrentBatchStep();
+      batchModal.classList.remove("hidden");
+    }
+
+    function closeBatchModal() {
+      batchModal.classList.add("hidden");
+    }
+
+    function renderCurrentBatchStep() {
+      if (batchIndex >= batchQueue.length) {
+        batchActiveView.classList.add("hidden");
+        batchDoneView.classList.remove("hidden");
+        batchDoneSummary.textContent = `נפתחו הודעות וואטסאפ ל-${batchSentCount} מתוך ${batchQueue.length} מוזמנים בסבב זה.`;
+        return;
+      }
+
+      const guest = batchQueue[batchIndex];
+      const total = batchQueue.length;
+      const currentNum = batchIndex + 1;
+
+      batchCounterText.textContent = `מוזמן ${currentNum} מתוך ${total}`;
+      batchProgressFill.style.width = `${Math.round(((currentNum - 1) / total) * 100)}%`;
+      batchGuestName.textContent = guest.fullName;
+      batchGuestPhone.textContent = guest.phone;
+      batchMessagePreview.textContent = buildPersonalizedMessage(guest);
+      batchSendLink.href = buildWhatsAppUrl(guest);
+      batchSendLink.textContent =
+        currentNum === total
+          ? "פתח וואטסאפ למוזמן האחרון"
+          : "פתח וואטסאפ ועבור למוזמן הבא";
+    }
+
+    batchSendLink.addEventListener("click", () => {
+      const guest = batchQueue[batchIndex];
+      if (!guest) return;
+      batchSendLink.href = buildWhatsAppUrl(guest);
+      markInvitationSent(guest.id);
+      batchSentCount += 1;
+      batchIndex += 1;
+      // מעבר מיידי למוזמן הבא כך שכשחוזרים מוואטסאפ הוא כבר מוכן ללחיצה
+      setTimeout(renderCurrentBatchStep, 150);
+    });
+
+    batchSkipBtn.addEventListener("click", () => {
+      batchIndex += 1;
+      renderCurrentBatchStep();
+    });
+
+    [batchCloseBtn, batchStopBtn, batchDoneCloseBtn].forEach((btn) => {
+      btn.addEventListener("click", closeBatchModal);
+    });
+
+    sendAllUnsentBtn.addEventListener("click", () => {
+      const unsent = allGuests.filter((g) => !g.invitationSent);
+      openBatchModal(unsent);
+    });
+
+    sendAllPendingBtn.addEventListener("click", () => {
+      const pending = allGuests.filter((g) => (g.status || "pending") === "pending");
+      openBatchModal(pending);
+    });
+
+    // =========================================================================
+    // עדכון סטטיסטיקות וטבלת המוזמנים בזמן אמת
+    // =========================================================================
+
     function renderSummaryCards(guests) {
-      const totalGuests = guests.reduce((sum, g) => sum + (Number(g.guestsCount) || 0), 0);
-      statTotalGuests.textContent = totalGuests.toLocaleString("he-IL");
-      statTotalRsvps.textContent = guests.length.toLocaleString("he-IL");
+      let totalAdults = 0;
+      let totalChildren = 0;
+      let attendingCount = 0;
+      let declinedCount = 0;
+      let pendingCount = 0;
+      let unsentCount = 0;
 
       const dietaryCategories = ["צמחוני", "טבעוני", "ללא גלוטן", "אחר", "ללא הגבלה"];
-      const counts = Object.fromEntries(dietaryCategories.map((cat) => [cat, 0]));
+      const dietaryCounts = Object.fromEntries(dietaryCategories.map((c) => [c, 0]));
 
       guests.forEach((guest) => {
-        const key = guest.dietary || "ללא הגבלה";
-        if (Object.prototype.hasOwnProperty.call(counts, key)) {
-          counts[key] += 1;
+        const status = guest.status || "pending";
+        if (!guest.invitationSent) unsentCount += 1;
+
+        if (status === "attending") {
+          attendingCount += 1;
+          totalAdults += Number(guest.adultsCount) || 0;
+          totalChildren += Number(guest.childrenCount) || 0;
+
+          const diet = guest.dietary || "ללא הגבלה";
+          if (Object.prototype.hasOwnProperty.call(dietaryCounts, diet)) {
+            dietaryCounts[diet] += 1;
+          } else {
+            dietaryCounts["אחר"] += 1;
+          }
+        } else if (status === "declined") {
+          declinedCount += 1;
         } else {
-          counts["אחר"] += 1;
+          pendingCount += 1;
         }
       });
+
+      const totalHeadcount = totalAdults + totalChildren;
+      statTotalHeadcount.textContent = totalHeadcount.toLocaleString("he-IL");
+      statAdultsChildren.textContent = `מבוגרים: ${totalAdults.toLocaleString("he-IL")} | ילדים: ${totalChildren.toLocaleString("he-IL")}`;
+
+      statTotalInvited.textContent = guests.length.toLocaleString("he-IL");
+      statAttendingCount.textContent = attendingCount.toLocaleString("he-IL");
+      statDeclinedCount.textContent = declinedCount.toLocaleString("he-IL");
+      statPendingCount.textContent = pendingCount.toLocaleString("he-IL");
+
+      sendAllUnsentBtn.textContent = `שלח לכל מי שטרם קיבל (${unsentCount})`;
+      sendAllUnsentBtn.disabled = unsentCount === 0;
+
+      sendAllPendingBtn.textContent = `שלח תזכורת למי שטרם ענה (${pendingCount})`;
+      sendAllPendingBtn.disabled = pendingCount === 0;
 
       statDietaryBreakdown.innerHTML = "";
       dietaryCategories.forEach((category) => {
         const pill = document.createElement("span");
         pill.className = "dietary-pill";
-        const labelText = document.createTextNode(`${category}: `);
+        const label = document.createTextNode(`${category}: `);
         const strong = document.createElement("strong");
-        strong.textContent = counts[category].toLocaleString("he-IL");
-        pill.append(labelText, strong);
+        strong.textContent = dietaryCounts[category].toLocaleString("he-IL");
+        pill.append(label, strong);
         statDietaryBreakdown.appendChild(pill);
       });
     }
 
     function getFilteredGuests() {
       const query = searchInput.value.trim().toLowerCase();
+      const selectedStatus = statusFilter.value;
       const selectedDietary = dietaryFilter.value;
 
       return allGuests.filter((guest) => {
-        if (selectedDietary && (guest.dietary || "ללא הגבלה") !== selectedDietary) {
+        const status = guest.status || "pending";
+
+        if (selectedStatus === "unsent") {
+          if (guest.invitationSent) return false;
+        } else if (selectedStatus && status !== selectedStatus) {
           return false;
         }
+
+        if (selectedDietary) {
+          if (status !== "attending" || (guest.dietary || "ללא הגבלה") !== selectedDietary) {
+            return false;
+          }
+        }
+
         if (!query) return true;
 
         const haystack = [
@@ -423,8 +877,8 @@
     function createWhatsAppIconSvg() {
       const svgNS = "http://www.w3.org/2000/svg";
       const svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("width", "16");
-      svg.setAttribute("height", "16");
+      svg.setAttribute("width", "15");
+      svg.setAttribute("height", "15");
       svg.setAttribute("viewBox", "0 0 24 24");
       svg.setAttribute("fill", "currentColor");
       svg.setAttribute("aria-hidden", "true");
@@ -447,8 +901,8 @@
         emptyState.classList.remove("hidden");
         emptyStateText.textContent =
           allGuests.length === 0
-            ? "עדיין לא התקבלו אישורי הגעה."
-            : "לא נמצאו אורחים התואמים לחיפוש או לסינון.";
+            ? "המאגר ריק כרגע. הוסף מוזמנים למעלה כדי להתחיל!"
+            : "לא נמצאו מוזמנים התואמים לחיפוש או לסינון.";
         return;
       }
 
@@ -457,24 +911,39 @@
       const fragment = document.createDocumentFragment();
 
       filtered.forEach((guest) => {
+        const status = guest.status || "pending";
         const tr = document.createElement("tr");
 
-        // עמודת שם מלא
+        // עמודת שם מלא וסטטוס
         const tdName = document.createElement("td");
-        tdName.dataset.label = "שם מלא";
+        tdName.dataset.label = "שם מלא וסטטוס";
         const nameWrap = document.createElement("div");
+
         const nameSpan = document.createElement("span");
         nameSpan.className = "guest-name";
         nameSpan.textContent = guest.fullName || "ללא שם";
         nameWrap.appendChild(nameSpan);
 
-        const dateStr = formatCreatedAt(guest.createdAt);
-        if (dateStr) {
-          const dateSpan = document.createElement("span");
-          dateSpan.className = "guest-date";
-          dateSpan.textContent = dateStr;
-          nameWrap.appendChild(dateSpan);
+        const statusBadge = document.createElement("span");
+        if (status === "attending") {
+          statusBadge.className = "status-badge status-attending";
+          statusBadge.textContent = "מגיע/ה";
+        } else if (status === "declined") {
+          statusBadge.className = "status-badge status-declined";
+          statusBadge.textContent = "לא מגיע/ה";
+        } else {
+          statusBadge.className = "status-badge status-pending";
+          statusBadge.textContent = "טרם ענה";
         }
+        nameWrap.appendChild(statusBadge);
+
+        if (guest.invitationSent) {
+          const sentTag = document.createElement("span");
+          sentTag.className = "sent-tag";
+          sentTag.textContent = " • נשלחה הזמנה ✓";
+          nameWrap.appendChild(sentTag);
+        }
+
         tdName.appendChild(nameWrap);
 
         // עמודת טלפון
@@ -485,32 +954,49 @@
         phoneSpan.textContent = guest.phone || "-";
         tdPhone.appendChild(phoneSpan);
 
-        // עמודת כמות
-        const tdCount = document.createElement("td");
-        tdCount.dataset.label = "כמות";
-        const countBadge = document.createElement("span");
-        countBadge.className = "guests-count-badge";
-        countBadge.textContent = String(guest.guestsCount ?? 1);
-        tdCount.appendChild(countBadge);
+        // עמודת מבוגרים / ילדים
+        const tdCounts = document.createElement("td");
+        tdCounts.dataset.label = "מבוגרים / ילדים";
+        if (status === "attending") {
+          const adults = Number(guest.adultsCount) || 0;
+          const children = Number(guest.childrenCount) || 0;
+          const detail = document.createElement("span");
+          detail.className = "guests-count-detail";
+          const adultsLabel = adults === 1 ? "מבוגר 1" : `${adults} מבוגרים`;
+          const childrenLabel = children > 0 ? (children === 1 ? " + ילד 1" : ` + ${children} ילדים`) : "";
+          detail.textContent = `${adultsLabel}${childrenLabel}`;
+          tdCounts.appendChild(detail);
+        } else {
+          const muted = document.createElement("span");
+          muted.className = "guests-count-muted";
+          muted.textContent = "—";
+          tdCounts.appendChild(muted);
+        }
 
         // עמודת תזונה / הערות
         const tdDietary = document.createElement("td");
         tdDietary.dataset.label = "תזונה / הערות";
-        const dietaryWrap = document.createElement("div");
-        const dietaryVal = guest.dietary || "ללא הגבלה";
-        const dietaryTag = document.createElement("span");
-        dietaryTag.className =
-          dietaryVal !== "ללא הגבלה" ? "dietary-tag special" : "dietary-tag";
-        dietaryTag.textContent = dietaryVal;
-        dietaryWrap.appendChild(dietaryTag);
+        if (status === "attending") {
+          const dietaryWrap = document.createElement("div");
+          const dietaryVal = guest.dietary || "ללא הגבלה";
+          const dietaryTag = document.createElement("span");
+          dietaryTag.className = dietaryVal !== "ללא הגבלה" ? "dietary-tag special" : "dietary-tag";
+          dietaryTag.textContent = dietaryVal;
+          dietaryWrap.appendChild(dietaryTag);
 
-        if (guest.notes) {
-          const notesSpan = document.createElement("span");
-          notesSpan.className = "guest-notes";
-          notesSpan.textContent = guest.notes;
-          dietaryWrap.appendChild(notesSpan);
+          if (guest.notes) {
+            const notesSpan = document.createElement("span");
+            notesSpan.className = "guest-notes";
+            notesSpan.textContent = guest.notes;
+            dietaryWrap.appendChild(notesSpan);
+          }
+          tdDietary.appendChild(dietaryWrap);
+        } else {
+          const muted = document.createElement("span");
+          muted.className = "guests-count-muted";
+          muted.textContent = "—";
+          tdDietary.appendChild(muted);
         }
-        tdDietary.appendChild(dietaryWrap);
 
         // עמודת פעולות
         const tdActions = document.createElement("td");
@@ -518,10 +1004,9 @@
         const actionsDiv = document.createElement("div");
         actionsDiv.className = "row-actions";
 
-        // כפתור שלח וואטסאפ
+        // כפתור שליחת וואטסאפ אישית
         const waLink = document.createElement("a");
-        const alreadySent = sentGuestIds.has(guest.id);
-        waLink.className = alreadySent
+        waLink.className = guest.invitationSent
           ? "btn btn-sm btn-whatsapp is-sent"
           : "btn btn-sm btn-whatsapp";
         waLink.href = buildWhatsAppUrl(guest);
@@ -530,20 +1015,30 @@
         waLink.dataset.guestId = guest.id;
 
         const waLabel = document.createElement("span");
-        waLabel.textContent = alreadySent ? "נשלח ✓ (שלח שוב)" : "שלח וואטסאפ";
+        waLabel.textContent = guest.invitationSent ? "שלח שוב" : "שלח וואטסאפ";
         waLink.append(createWhatsAppIconSvg(), waLabel);
 
-        waLink.addEventListener("click", (event) => {
-          const formattedPhone = formatPhoneForWhatsApp(guest.phone);
-          if (!formattedPhone) {
-            event.preventDefault();
-            alert("לא ניתן לפתוח וואטסאפ: מספר הטלפון של האורח אינו תקין.");
-            return;
-          }
+        waLink.addEventListener("click", () => {
           waLink.href = buildWhatsAppUrl(guest);
-          markGuestAsSent(guest.id);
-          waLink.classList.add("is-sent");
-          waLabel.textContent = "נשלח ✓ (שלח שוב)";
+          markInvitationSent(guest.id);
+        });
+
+        // כפתור העתקת קישור אישי
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "btn btn-sm btn-secondary";
+        copyBtn.textContent = "העתק לינק";
+        copyBtn.addEventListener("click", async () => {
+          const link = getPersonalInviteLink(guest.id);
+          try {
+            await navigator.clipboard.writeText(link);
+            copyBtn.textContent = "הועתק ✓";
+            setTimeout(() => {
+              copyBtn.textContent = "העתק לינק";
+            }, 1800);
+          } catch {
+            window.prompt("העתיקו את הקישור האישי:", link);
+          }
         });
 
         // כפתור מחיקה
@@ -553,10 +1048,10 @@
         deleteBtn.textContent = "מחק";
         deleteBtn.addEventListener("click", () => handleDeleteGuest(guest, deleteBtn));
 
-        actionsDiv.append(waLink, deleteBtn);
+        actionsDiv.append(waLink, copyBtn, deleteBtn);
         tdActions.appendChild(actionsDiv);
 
-        tr.append(tdName, tdPhone, tdCount, tdDietary, tdActions);
+        tr.append(tdName, tdPhone, tdCounts, tdDietary, tdActions);
         fragment.appendChild(tr);
       });
 
@@ -565,7 +1060,7 @@
 
     async function handleDeleteGuest(guest, buttonEl) {
       const confirmed = window.confirm(
-        `האם למחוק את אישור ההגעה של "${guest.fullName || "אורח ללא שם"}"? פעולה זו אינה ניתנת לביטול.`
+        `האם למחוק את "${guest.fullName || "מוזמן"}" מהמאגר? פעולה זו אינה ניתנת לביטול.`
       );
       if (!confirmed) return;
 
@@ -573,28 +1068,26 @@
       buttonEl.textContent = "מוחק...";
 
       try {
-        await deleteDoc(doc(db, "rsvps", guest.id));
+        await deleteDoc(doc(db, "guests", guest.id));
       } catch (error) {
-        console.error("Error deleting RSVP:", error);
-        alert("אירעה שגיאה במחיקת הרשומה. אנא נסו שוב.");
+        console.error("Error deleting guest:", error);
+        alert("אירעה שגיאה במחיקת המוזמן. אנא נסו שוב.");
         buttonEl.disabled = false;
         buttonEl.textContent = "מחק";
       }
     }
 
     function startRealtimeListener() {
-      if (unsubscribeRsvps) {
-        unsubscribeRsvps();
+      if (unsubscribeGuests) {
+        unsubscribeGuests();
       }
 
       dashboardAlert.classList.add("hidden");
       connectionStatus.innerHTML =
         '<span class="live-dot" aria-hidden="true"></span><span>מתחבר בזמן אמת...</span>';
 
-      const rsvpsRef = collection(db, "rsvps");
-
-      unsubscribeRsvps = onSnapshot(
-        rsvpsRef,
+      unsubscribeGuests = onSnapshot(
+        collection(db, "guests"),
         (snapshot) => {
           const guests = [];
           snapshot.forEach((docSnap) => {
@@ -604,7 +1097,7 @@
             });
           });
 
-          // מיון מהחדש לישן בצד הלקוח (פועל גם אם מסמך עדיין ממתין ל-serverTimestamp)
+          // מיון מהחדש לישן בצד הלקוח
           guests.sort((a, b) => {
             const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
             const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
@@ -623,7 +1116,7 @@
           console.error("Firestore onSnapshot error:", error);
           connectionStatus.textContent = "שגיאת חיבור למסד הנתונים";
           dashboardAlert.textContent =
-            "לא ניתן לטעון את רשימת האורחים מ-Firestore. אנא בדקו את כללי האבטחה (Firestore Rules) ואת החיבור לאינטרנט.";
+            "לא ניתן לטעון את מאגר המוזמנים מ-Firestore. אנא בדקו את כללי האבטחה (Firestore Rules) לקולקציה guests.";
           dashboardAlert.classList.remove("hidden");
         }
       );
@@ -631,10 +1124,11 @@
 
     // חיפוש וסינון
     searchInput.addEventListener("input", renderGuestsTable);
+    statusFilter.addEventListener("change", renderGuestsTable);
     dietaryFilter.addEventListener("change", renderGuestsTable);
 
     // =========================================================================
-    // נעילה ופתיחה של לוח הניהול בסיסמה
+    // נעילה ופתיחה בסיסמה
     // =========================================================================
 
     function unlockDashboard() {
@@ -649,9 +1143,9 @@
     }
 
     function lockDashboard() {
-      if (unsubscribeRsvps) {
-        unsubscribeRsvps();
-        unsubscribeRsvps = null;
+      if (unsubscribeGuests) {
+        unsubscribeGuests();
+        unsubscribeGuests = null;
       }
       sessionStorage.removeItem(STORAGE_KEYS.UNLOCKED);
       adminDashboard.classList.add("hidden");
@@ -662,9 +1156,7 @@
 
     passcodeForm.addEventListener("submit", (event) => {
       event.preventDefault();
-      const entered = passcodeInput.value.trim();
-
-      if (entered === ADMIN_PASSCODE) {
+      if (passcodeInput.value.trim() === ADMIN_PASSCODE) {
         unlockDashboard();
       } else {
         passcodeInput.classList.add("is-invalid");
@@ -681,7 +1173,6 @@
 
     lockBtn.addEventListener("click", lockDashboard);
 
-    // בדיקה אם לוח הניהול כבר נפתח בסשן הנוכחי
     if (sessionStorage.getItem(STORAGE_KEYS.UNLOCKED) === "true") {
       unlockDashboard();
     } else {
