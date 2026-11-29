@@ -1,21 +1,421 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>האתר שלי</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>אישור הגעה לאירוע | נשמח לראותכם</title>
+  <meta name="description" content="הזמנה לאירוע ואישור הגעה מקוון">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header>
-        <h1>ברוכים הבאיkם לאתר שלי</h1>
+  <main class="page-wrapper">
+    <!-- ================================================================
+         כרטיס ההזמנה - ניתן לערוך כאן בקלות את שמות החוגגים, התאריך והמיקום
+         ================================================================ -->
+    <header class="card invitation-card">
+      <span class="invitation-badge">הזמנה לחתונה</span>
+
+      <!-- ערוך כאן את כותרת האירוע / שמות בני הזוג -->
+      <h1 class="invitation-names">
+        נועה <span class="amp">&amp;</span> דניאל
+      </h1>
+
+      <!-- ערוך כאן את טקסט ההזמנה -->
+      <p class="invitation-subtitle">
+        מתרגשים להזמין אתכם לחגוג איתנו את הרגע המיוחד שלנו
+      </p>
+
+      <div class="divider-ornament" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      </div>
+
+      <div class="event-details-grid">
+        <!-- ערוך כאן את תאריך האירוע -->
+        <div class="event-detail-item">
+          <div class="event-detail-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div class="event-detail-text">
+            <span class="event-detail-label">תאריך</span>
+            <span class="event-detail-value">יום חמישי, 15.10.2026</span>
+          </div>
+        </div>
+
+        <!-- ערוך כאן את שעת קבלת הפנים -->
+        <div class="event-detail-item">
+          <div class="event-detail-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </div>
+          <div class="event-detail-text">
+            <span class="event-detail-label">קבלת פנים</span>
+            <span class="event-detail-value">19:30 | חופה בשעה 20:30</span>
+          </div>
+        </div>
+
+        <!-- ערוך כאן את שם האולם והכתובת -->
+        <div class="event-detail-item full-span">
+          <div class="event-detail-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+          </div>
+          <div class="event-detail-text">
+            <span class="event-detail-label">מיקום האירוע</span>
+            <span class="event-detail-value">גן האירועים "השדה הירוק", רחוב הגנים 12, תל אביב</span>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <main>
-        <p>זהו דף הבית החדש שלך, מוכן לפיתוח.</p>
-    </main>
+    <!-- ================================================================
+         טופס אישור הגעה
+         ================================================================ -->
+    <section class="card" aria-labelledby="rsvp-heading">
+      <div id="rsvp-form-container">
+        <div class="section-header">
+          <h2 id="rsvp-heading" class="section-title">אישור הגעה</h2>
+          <p class="section-desc">נשמח שתמלאו את הפרטים כדי שנוכל להיערך בצורה הטובה ביותר.</p>
+        </div>
 
-    <!-- אם תרצה להוסיף בהמשך קובץ JavaScript, תוכל להסיר את סימני ההערה מהשורה הבאה: -->
-    <!-- <script src="app.js"></script> -->
+        <div id="form-alert" class="alert alert-error hidden" role="alert"></div>
+
+        <form id="rsvp-form" novalidate>
+          <!-- שם מלא -->
+          <div class="form-group">
+            <label for="fullName" class="form-label">
+              שם מלא <span class="required-star">*</span>
+            </label>
+            <input
+              type="text"
+              id="fullName"
+              name="fullName"
+              class="form-control"
+              placeholder="לדוגמה: ישראל ישראלי"
+              autocomplete="name"
+              required
+              maxlength="100"
+            >
+            <span id="fullName-error" class="field-error" role="alert"></span>
+          </div>
+
+          <!-- מספר טלפון -->
+          <div class="form-group">
+            <label for="phone" class="form-label">
+              מספר טלפון <span class="required-star">*</span>
+            </label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              class="form-control"
+              dir="ltr"
+              inputmode="tel"
+              placeholder="050-0000000"
+              autocomplete="tel"
+              required
+              maxlength="20"
+            >
+            <span class="field-hint">מספר נייד ישראלי לעדכונים לקראת האירוע</span>
+            <span id="phone-error" class="field-error" role="alert"></span>
+          </div>
+
+          <!-- כמות מגיעים -->
+          <div class="form-group">
+            <label for="guestsCount" class="form-label">
+              כמות מגיעים <span class="required-star">*</span>
+            </label>
+            <select id="guestsCount" name="guestsCount" class="form-control" required>
+              <option value="1">1 (מגיע/ה לבד)</option>
+              <option value="2" selected>2 אורחים</option>
+              <option value="3">3 אורחים</option>
+              <option value="4">4 אורחים</option>
+              <option value="5">5 אורחים</option>
+              <option value="6">6 אורחים</option>
+              <option value="7">7 אורחים</option>
+              <option value="8">8 אורחים</option>
+              <option value="9">9 אורחים</option>
+              <option value="10">10 אורחים</option>
+            </select>
+            <span id="guestsCount-error" class="field-error" role="alert"></span>
+          </div>
+
+          <!-- רגישויות או העדפות תזונה -->
+          <div class="form-group">
+            <label for="dietary" class="form-label">
+              רגישויות או העדפות תזונה
+            </label>
+            <select id="dietary" name="dietary" class="form-control">
+              <option value="ללא הגבלה">ללא הגבלה</option>
+              <option value="צמחוני">צמחוני</option>
+              <option value="טבעוני">טבעוני</option>
+              <option value="ללא גלוטן">ללא גלוטן</option>
+              <option value="אחר">אחר</option>
+            </select>
+          </div>
+
+          <!-- פירוט נוסף כאשר נבחר "אחר" -->
+          <div id="dietary-notes-group" class="form-group dietary-notes-group hidden">
+            <label for="notes" class="form-label">
+              פירוט רגישות או העדפה תזונתית (אופציונלי)
+            </label>
+            <input
+              type="text"
+              id="notes"
+              name="notes"
+              class="form-control"
+              placeholder="לדוגמה: אלרגיה לאגוזים, כשרות מהדרין..."
+              maxlength="200"
+            >
+          </div>
+
+          <button type="submit" id="submit-btn" class="btn btn-primary btn-full">
+            <span id="submit-btn-text">אישור הגעה</span>
+            <span id="submit-spinner" class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
+
+      <!-- הודעת אישור לאחר שליחה מוצלחת -->
+      <div id="confirmation-box" class="confirmation-box hidden" aria-live="polite">
+        <div class="confirmation-icon" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h2 class="confirmation-title">תודה רבה! אישור ההגעה נקלט</h2>
+        <p class="confirmation-message">
+          אנחנו ממש מתרגשים ושמחים שתחגגו איתנו! מחכים לראות אתכם באירוע.
+        </p>
+
+        <div class="confirmation-summary">
+          <div class="summary-row">
+            <span class="label">שם מלא</span>
+            <span class="value" id="summary-name"></span>
+          </div>
+          <div class="summary-row">
+            <span class="label">מספר טלפון</span>
+            <span class="value" id="summary-phone" dir="ltr"></span>
+          </div>
+          <div class="summary-row">
+            <span class="label">כמות מגיעים</span>
+            <span class="value" id="summary-guests"></span>
+          </div>
+          <div class="summary-row">
+            <span class="label">תזונה / הערות</span>
+            <span class="value" id="summary-dietary"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      נשמח לחגוג יחד אתכם &hearts;
+    </footer>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
+      authDomain: "weddinglastcall.firebaseapp.com",
+      projectId: "weddinglastcall",
+      storageBucket: "weddinglastcall.firebasestorage.app",
+      messagingSenderId: "367436323184",
+      appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
+    };
+
+    // Initialize Firebase & Firestore
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // DOM Elements
+    const formContainer = document.getElementById("rsvp-form-container");
+    const form = document.getElementById("rsvp-form");
+    const formAlert = document.getElementById("form-alert");
+    const fullNameInput = document.getElementById("fullName");
+    const phoneInput = document.getElementById("phone");
+    const guestsCountSelect = document.getElementById("guestsCount");
+    const dietarySelect = document.getElementById("dietary");
+    const notesGroup = document.getElementById("dietary-notes-group");
+    const notesInput = document.getElementById("notes");
+    const submitBtn = document.getElementById("submit-btn");
+    const submitBtnText = document.getElementById("submit-btn-text");
+    const submitSpinner = document.getElementById("submit-spinner");
+
+    const confirmationBox = document.getElementById("confirmation-box");
+    const summaryName = document.getElementById("summary-name");
+    const summaryPhone = document.getElementById("summary-phone");
+    const summaryGuests = document.getElementById("summary-guests");
+    const summaryDietary = document.getElementById("summary-dietary");
+
+    let isSubmitting = false;
+    let hasSubmitted = false;
+
+    // הצגה/הסתרה של שדה הפירוט כאשר נבחר "אחר"
+    dietarySelect.addEventListener("change", () => {
+      if (dietarySelect.value === "אחר") {
+        notesGroup.classList.remove("hidden");
+        notesInput.focus();
+      } else {
+        notesGroup.classList.add("hidden");
+        notesInput.value = "";
+      }
+    });
+
+    // ניקוי שגיאות בזמן הקלדה
+    [fullNameInput, phoneInput, guestsCountSelect].forEach((field) => {
+      field.addEventListener("input", () => clearFieldError(field));
+    });
+
+    function showFieldError(inputEl, message) {
+      inputEl.classList.add("is-invalid");
+      const errorEl = document.getElementById(`${inputEl.id}-error`);
+      if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.classList.add("visible");
+      }
+    }
+
+    function clearFieldError(inputEl) {
+      inputEl.classList.remove("is-invalid");
+      const errorEl = document.getElementById(`${inputEl.id}-error`);
+      if (errorEl) {
+        errorEl.textContent = "";
+        errorEl.classList.remove("visible");
+      }
+    }
+
+    function showFormAlert(message) {
+      formAlert.textContent = message;
+      formAlert.classList.remove("hidden");
+    }
+
+    function hideFormAlert() {
+      formAlert.textContent = "";
+      formAlert.classList.add("hidden");
+    }
+
+    /**
+     * בדיקת תקינות למספר טלפון ישראלי (למשל 050-1234567, 0501234567, +972501234567, 03-1234567)
+     */
+    function isValidIsraeliPhone(rawPhone) {
+      const digits = rawPhone.replace(/\D/g, "");
+      // נייד ישראלי: 05X-XXXXXXX (10 ספרות) או 9725XXXXXXXX (12 ספרות)
+      if (/^05\d{8}$/.test(digits) || /^9725\d{8}$/.test(digits)) {
+        return true;
+      }
+      // טלפון קווי ישראלי: 0[23489]-XXXXXXX (9 ספרות) או 972[23489]XXXXXXX (11 ספרות)
+      if (/^0[23489]\d{7}$/.test(digits) || /^972[23489]\d{7}$/.test(digits)) {
+        return true;
+      }
+      return false;
+    }
+
+    function setLoadingState(loading) {
+      submitBtn.disabled = loading;
+      submitBtnText.textContent = loading ? "שולח אישור..." : "אישור הגעה";
+      submitSpinner.classList.toggle("hidden", !loading);
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      // מניעת שליחה כפולה
+      if (isSubmitting || hasSubmitted) {
+        return;
+      }
+
+      hideFormAlert();
+      [fullNameInput, phoneInput, guestsCountSelect].forEach(clearFieldError);
+
+      const fullName = fullNameInput.value.trim();
+      const phone = phoneInput.value.trim();
+      const guestsCount = Number.parseInt(guestsCountSelect.value, 10);
+      const dietary = dietarySelect.value;
+      const notes = dietary === "אחר" ? notesInput.value.trim() : "";
+
+      let isValid = true;
+
+      if (fullName.length < 2) {
+        showFieldError(fullNameInput, "אנא הזינו שם מלא (לפחות 2 תווים).");
+        isValid = false;
+      }
+
+      if (!phone) {
+        showFieldError(phoneInput, "אנא הזינו מספר טלפון.");
+        isValid = false;
+      } else if (!isValidIsraeliPhone(phone)) {
+        showFieldError(phoneInput, "אנא הזינו מספר טלפון ישראלי תקין (לדוגמה: 050-1234567).");
+        isValid = false;
+      }
+
+      if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > 10) {
+        showFieldError(guestsCountSelect, "אנא בחרו כמות מגיעים בין 1 ל-10.");
+        isValid = false;
+      }
+
+      if (!isValid) {
+        const firstInvalid = form.querySelector(".is-invalid");
+        if (firstInvalid) {
+          firstInvalid.focus();
+        }
+        return;
+      }
+
+      isSubmitting = true;
+      setLoadingState(true);
+
+      try {
+        await addDoc(collection(db, "rsvps"), {
+          fullName,
+          phone,
+          guestsCount,
+          dietary,
+          notes,
+          createdAt: serverTimestamp()
+        });
+
+        hasSubmitted = true;
+
+        // הצגת סיכום והודעת תודה חמה
+        summaryName.textContent = fullName;
+        summaryPhone.textContent = phone;
+        summaryGuests.textContent = guestsCount === 1 ? "אורח/ת אחד/ת (1)" : `${guestsCount} אורחים`;
+        summaryDietary.textContent = notes ? `${dietary} (${notes})` : dietary;
+
+        formContainer.classList.add("hidden");
+        confirmationBox.classList.remove("hidden");
+        confirmationBox.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (error) {
+        console.error("Error saving RSVP:", error);
+        showFormAlert("אירעה שגיאה בשמירת אישור ההגעה. אנא בדקו את החיבור לאינטרנט ונסו שוב.");
+        setLoadingState(false);
+      } finally {
+        isSubmitting = false;
+      }
+    });
+  </script>
 </body>
 </html>

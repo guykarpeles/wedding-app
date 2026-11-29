@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>לוח ניהול אורחים | אישורי הגעה</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ================================================================
+       מסך נעילה בסיסמה (Passcode Overlay)
+       ================================================================ -->
+  <div id="lock-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-card">
+      <div class="lock-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h1 id="lock-title">כניסה ללוח הניהול</h1>
+      <p>אזור זה מיועד למארגני האירוע בלבד. הזינו את סיסמת הניהול כדי להמשיך.</p>
+
+      <form id="passcode-form" novalidate>
+        <div class="form-group">
+          <label for="passcode-input" class="sr-only">סיסמת ניהול</label>
+          <input
+            type="password"
+            id="passcode-input"
+            class="form-control"
+            dir="ltr"
+            placeholder="••••"
+            autocomplete="current-password"
+            required
+            autofocus
+          >
+          <span id="passcode-error" class="field-error" role="alert"></span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">פתיחת לוח הבקרה</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       לוח הניהול הראשי (מוסתר עד להזנת הסיסמה)
+       ================================================================ -->
+  <main id="admin-dashboard" class="admin-wrapper hidden">
+    <header class="admin-header">
+      <div class="admin-title-group">
+        <h1>לוח ניהול אישורי הגעה</h1>
+        <div id="connection-status" class="live-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>מתחבר למסד הנתונים...</span>
+        </div>
+      </div>
+
+      <div class="admin-header-actions">
+        <a href="index.html" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">
+          צפייה בדף ההזמנה
+        </a>
+        <button type="button" id="lock-btn" class="btn btn-secondary btn-sm">
+          נעילה
+        </button>
+      </div>
+    </header>
+
+    <div id="dashboard-alert" class="alert alert-error hidden" role="alert"></div>
+
+    <!-- כרטיסי סיכום בזמן אמת -->
+    <section class="stats-grid" aria-label="סיכום נתוני אורחים">
+      <article class="stat-card">
+        <div class="stat-card-top">
+          <span class="stat-label">סה״כ אורחים מגיעים</span>
+          <div class="stat-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </div>
+        </div>
+        <div id="stat-total-guests" class="stat-value">0</div>
+        <span class="stat-sub">סכום כמות המגיעים בכל האישורים</span>
+      </article>
+
+      <article class="stat-card">
+        <div class="stat-card-top">
+          <span class="stat-label">סה״כ אישורי הגעה</span>
+          <div class="stat-icon gold" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
+        </div>
+        <div id="stat-total-rsvps" class="stat-value">0</div>
+        <span class="stat-sub">מספר טפסים שנשלחו</span>
+      </article>
+
+      <article class="stat-card dietary-card">
+        <div class="stat-card-top">
+          <span class="stat-label">התפלגות רגישויות והעדפות תזונה (לפי אישורים)</span>
+        </div>
+        <div id="stat-dietary-breakdown" class="dietary-breakdown">
+          <span class="dietary-pill">צמחוני: <strong>0</strong></span>
+          <span class="dietary-pill">טבעוני: <strong>0</strong></span>
+          <span class="dietary-pill">ללא גלוטן: <strong>0</strong></span>
+          <span class="dietary-pill">אחר: <strong>0</strong></span>
+          <span class="dietary-pill">ללא הגבלה: <strong>0</strong></span>
+        </div>
+      </article>
+    </section>
+
+    <!-- תבנית הודעת וואטסאפ הניתנת לעריכה -->
+    <section class="card" aria-labelledby="template-heading">
+      <div class="template-header">
+        <h2 id="template-heading">תבנית הודעת וואטסאפ לאורחים</h2>
+        <button type="button" id="reset-template-btn" class="btn btn-secondary btn-sm">
+          איפוס לברירת מחדל
+        </button>
+      </div>
+      <p class="template-tip">
+        השתמשו בתגית <span class="code-chip">{name}</span> והמערכת תחליף אותה אוטומטית בשם המלא של כל אורח בעת השליחה.
+      </p>
+
+      <label for="whatsapp-template" class="sr-only">תבנית הודעת וואטסאפ</label>
+      <textarea
+        id="whatsapp-template"
+        class="form-control"
+        rows="3"
+      ></textarea>
+
+      <div class="template-preview">
+        <span class="template-preview-label">תצוגה מקדימה להודעה:</span>
+        <span id="template-preview-text"></span>
+      </div>
+    </section>
+
+    <!-- טבלת האורחים -->
+    <section class="card" aria-labelledby="guests-heading">
+      <div class="table-toolbar">
+        <h2 id="guests-heading">רשימת אורחים (<span id="visible-count">0</span>)</h2>
+
+        <div class="table-filters">
+          <input
+            type="search"
+            id="search-input"
+            class="form-control search-input"
+            placeholder="חיפוש לפי שם, טלפון או הערה..."
+            aria-label="חיפוש אורחים"
+          >
+          <select id="dietary-filter" class="form-control filter-select" aria-label="סינון לפי תזונה">
+            <option value="">כל סוגי התזונה</option>
+            <option value="ללא הגבלה">ללא הגבלה</option>
+            <option value="צמחוני">צמחוני</option>
+            <option value="טבעוני">טבעוני</option>
+            <option value="ללא גלוטן">ללא גלוטן</option>
+            <option value="אחר">אחר</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="guests-table">
+          <thead>
+            <tr>
+              <th>שם מלא</th>
+              <th>טלפון</th>
+              <th>כמות</th>
+              <th>תזונה / הערות</th>
+              <th>פעולות</th>
+            </tr>
+          </thead>
+          <tbody id="guests-tbody"></tbody>
+        </table>
+
+        <div id="empty-state" class="empty-state hidden">
+          <p id="empty-state-text">עדיין לא התקבלו אישורי הגעה.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      onSnapshot,
+      deleteDoc,
+      doc
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // =========================================================================
+    // הגדרת סיסמת הניהול - שנה כאן את הסיסמה הרצויה (ברירת מחדל: "1234")
+    // =========================================================================
+    const ADMIN_PASSCODE = "1234";
+
+    // תבנית הודעת וואטסאפ ברירת מחדל
+    const DEFAULT_WHATSAPP_TEMPLATE =
+      "היי {name}! איזה כיף שאתם מגיעים לחתונה שלנו! האירוע מתקיים היום, מחכים לראות אתכם. מיקום: [להכניס מיקום]";
+
+    const STORAGE_KEYS = {
+      UNLOCKED: "rsvp_admin_unlocked",
+      TEMPLATE: "rsvp_admin_wa_template",
+      SENT_IDS: "rsvp_admin_wa_sent_ids"
+    };
+
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
+      authDomain: "weddinglastcall.firebaseapp.com",
+      projectId: "weddinglastcall",
+      storageBucket: "weddinglastcall.firebasestorage.app",
+      messagingSenderId: "367436323184",
+      appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
+    };
+
+    // Initialize Firebase & Firestore
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // DOM Elements
+    const lockOverlay = document.getElementById("lock-overlay");
+    const passcodeForm = document.getElementById("passcode-form");
+    const passcodeInput = document.getElementById("passcode-input");
+    const passcodeError = document.getElementById("passcode-error");
+    const adminDashboard = document.getElementById("admin-dashboard");
+    const lockBtn = document.getElementById("lock-btn");
+    const connectionStatus = document.getElementById("connection-status");
+    const dashboardAlert = document.getElementById("dashboard-alert");
+
+    const statTotalGuests = document.getElementById("stat-total-guests");
+    const statTotalRsvps = document.getElementById("stat-total-rsvps");
+    const statDietaryBreakdown = document.getElementById("stat-dietary-breakdown");
+
+    const templateTextarea = document.getElementById("whatsapp-template");
+    const templatePreviewText = document.getElementById("template-preview-text");
+    const resetTemplateBtn = document.getElementById("reset-template-btn");
+
+    const searchInput = document.getElementById("search-input");
+    const dietaryFilter = document.getElementById("dietary-filter");
+    const visibleCountEl = document.getElementById("visible-count");
+    const guestsTbody = document.getElementById("guests-tbody");
+    const emptyState = document.getElementById("empty-state");
+    const emptyStateText = document.getElementById("empty-state-text");
+
+    // Application State
+    let allGuests = [];
+    let unsubscribeRsvps = null;
+    let sentGuestIds = loadSentIds();
+
+    // =========================================================================
+    // תבנית וואטסאפ ופורמט טלפון ישראלי
+    // =========================================================================
+
+    function initTemplate() {
+      const savedTemplate = localStorage.getItem(STORAGE_KEYS.TEMPLATE);
+      templateTextarea.value = savedTemplate !== null ? savedTemplate : DEFAULT_WHATSAPP_TEMPLATE;
+      updateTemplatePreview();
+    }
+
+    function loadSentIds() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.SENT_IDS) || "[]");
+        return new Set(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function markGuestAsSent(guestId) {
+      sentGuestIds.add(guestId);
+      try {
+        localStorage.setItem(STORAGE_KEYS.SENT_IDS, JSON.stringify([...sentGuestIds]));
+      } catch {
+        // התעלמות משגיאת אחסון מקומי (למשל גלישה פרטית)
+      }
+    }
+
+    /**
+     * המרת מספר טלפון ישראלי לפורמט בינלאומי עבור WhatsApp (wa.me)
+     * דוגמאות:
+     *   "054-1234567"  -> "972541234567"
+     *   "0541234567"   -> "972541234567"
+     *   "+972-54-1234567" -> "972541234567"
+     */
+    function formatPhoneForWhatsApp(rawPhone) {
+      const digits = String(rawPhone || "").replace(/\D/g, "");
+      if (!digits) return "";
+      if (digits.startsWith("00972")) {
+        return "972" + digits.slice(5);
+      }
+      if (digits.startsWith("0")) {
+        return "972" + digits.slice(1);
+      }
+      return digits;
+    }
+
+    function buildWhatsAppUrl(guest) {
+      const formattedPhone = formatPhoneForWhatsApp(guest.phone);
+      const template = templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE;
+      const personalizedMessage = template.replaceAll("{name}", guest.fullName || "");
+      const encodedMessage = encodeURIComponent(personalizedMessage);
+      return `https://wa.me/${formattedPhone}?text=${encodedMessage}`;
+    }
+
+    function updateTemplatePreview() {
+      const sampleName = allGuests[0]?.fullName || "ישראל ישראלי";
+      const template = templateTextarea.value || "";
+      templatePreviewText.textContent = template.replaceAll("{name}", sampleName);
+    }
+
+    function refreshAllWhatsAppLinks() {
+      const links = guestsTbody.querySelectorAll("a[data-guest-id]");
+      links.forEach((link) => {
+        const guest = allGuests.find((g) => g.id === link.dataset.guestId);
+        if (guest) {
+          link.href = buildWhatsAppUrl(guest);
+        }
+      });
+    }
+
+    templateTextarea.addEventListener("input", () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.TEMPLATE, templateTextarea.value);
+      } catch {
+        // התעלמות משגיאת אחסון מקומי
+      }
+      updateTemplatePreview();
+      refreshAllWhatsAppLinks();
+    });
+
+    resetTemplateBtn.addEventListener("click", () => {
+      templateTextarea.value = DEFAULT_WHATSAPP_TEMPLATE;
+      try {
+        localStorage.removeItem(STORAGE_KEYS.TEMPLATE);
+      } catch {
+        // התעלמות משגיאת אחסון מקומי
+      }
+      updateTemplatePreview();
+      refreshAllWhatsAppLinks();
+    });
+
+    // =========================================================================
+    // עדכון כרטיסי הסיכום והטבלה בזמן אמת
+    // =========================================================================
+
+    function formatCreatedAt(createdAt) {
+      if (!createdAt || typeof createdAt.toDate !== "function") {
+        return "";
+      }
+      try {
+        return new Intl.DateTimeFormat("he-IL", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(createdAt.toDate());
+      } catch {
+        return "";
+      }
+    }
+
+    function renderSummaryCards(guests) {
+      const totalGuests = guests.reduce((sum, g) => sum + (Number(g.guestsCount) || 0), 0);
+      statTotalGuests.textContent = totalGuests.toLocaleString("he-IL");
+      statTotalRsvps.textContent = guests.length.toLocaleString("he-IL");
+
+      const dietaryCategories = ["צמחוני", "טבעוני", "ללא גלוטן", "אחר", "ללא הגבלה"];
+      const counts = Object.fromEntries(dietaryCategories.map((cat) => [cat, 0]));
+
+      guests.forEach((guest) => {
+        const key = guest.dietary || "ללא הגבלה";
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+          counts[key] += 1;
+        } else {
+          counts["אחר"] += 1;
+        }
+      });
+
+      statDietaryBreakdown.innerHTML = "";
+      dietaryCategories.forEach((category) => {
+        const pill = document.createElement("span");
+        pill.className = "dietary-pill";
+        const labelText = document.createTextNode(`${category}: `);
+        const strong = document.createElement("strong");
+        strong.textContent = counts[category].toLocaleString("he-IL");
+        pill.append(labelText, strong);
+        statDietaryBreakdown.appendChild(pill);
+      });
+    }
+
+    function getFilteredGuests() {
+      const query = searchInput.value.trim().toLowerCase();
+      const selectedDietary = dietaryFilter.value;
+
+      return allGuests.filter((guest) => {
+        if (selectedDietary && (guest.dietary || "ללא הגבלה") !== selectedDietary) {
+          return false;
+        }
+        if (!query) return true;
+
+        const haystack = [
+          guest.fullName || "",
+          guest.phone || "",
+          guest.dietary || "",
+          guest.notes || ""
+        ]
+          .join(" ")
+          .toLowerCase();
+
+        return haystack.includes(query);
+      });
+    }
+
+    function createWhatsAppIconSvg() {
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("width", "16");
+      svg.setAttribute("height", "16");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "currentColor");
+      svg.setAttribute("aria-hidden", "true");
+
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute(
+        "d",
+        "M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.84 9.84 0 0 1-1.52-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.87 1.22 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"
+      );
+      svg.appendChild(path);
+      return svg;
+    }
+
+    function renderGuestsTable() {
+      const filtered = getFilteredGuests();
+      visibleCountEl.textContent = filtered.length.toLocaleString("he-IL");
+      guestsTbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove("hidden");
+        emptyStateText.textContent =
+          allGuests.length === 0
+            ? "עדיין לא התקבלו אישורי הגעה."
+            : "לא נמצאו אורחים התואמים לחיפוש או לסינון.";
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+
+      const fragment = document.createDocumentFragment();
+
+      filtered.forEach((guest) => {
+        const tr = document.createElement("tr");
+
+        // עמודת שם מלא
+        const tdName = document.createElement("td");
+        tdName.dataset.label = "שם מלא";
+        const nameWrap = document.createElement("div");
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "guest-name";
+        nameSpan.textContent = guest.fullName || "ללא שם";
+        nameWrap.appendChild(nameSpan);
+
+        const dateStr = formatCreatedAt(guest.createdAt);
+        if (dateStr) {
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "guest-date";
+          dateSpan.textContent = dateStr;
+          nameWrap.appendChild(dateSpan);
+        }
+        tdName.appendChild(nameWrap);
+
+        // עמודת טלפון
+        const tdPhone = document.createElement("td");
+        tdPhone.dataset.label = "טלפון";
+        const phoneSpan = document.createElement("span");
+        phoneSpan.className = "guest-phone";
+        phoneSpan.textContent = guest.phone || "-";
+        tdPhone.appendChild(phoneSpan);
+
+        // עמודת כמות
+        const tdCount = document.createElement("td");
+        tdCount.dataset.label = "כמות";
+        const countBadge = document.createElement("span");
+        countBadge.className = "guests-count-badge";
+        countBadge.textContent = String(guest.guestsCount ?? 1);
+        tdCount.appendChild(countBadge);
+
+        // עמודת תזונה / הערות
+        const tdDietary = document.createElement("td");
+        tdDietary.dataset.label = "תזונה / הערות";
+        const dietaryWrap = document.createElement("div");
+        const dietaryVal = guest.dietary || "ללא הגבלה";
+        const dietaryTag = document.createElement("span");
+        dietaryTag.className =
+          dietaryVal !== "ללא הגבלה" ? "dietary-tag special" : "dietary-tag";
+        dietaryTag.textContent = dietaryVal;
+        dietaryWrap.appendChild(dietaryTag);
+
+        if (guest.notes) {
+          const notesSpan = document.createElement("span");
+          notesSpan.className = "guest-notes";
+          notesSpan.textContent = guest.notes;
+          dietaryWrap.appendChild(notesSpan);
+        }
+        tdDietary.appendChild(dietaryWrap);
+
+        // עמודת פעולות
+        const tdActions = document.createElement("td");
+        tdActions.dataset.label = "פעולות";
+        const actionsDiv = document.createElement("div");
+        actionsDiv.className = "row-actions";
+
+        // כפתור שלח וואטסאפ
+        const waLink = document.createElement("a");
+        const alreadySent = sentGuestIds.has(guest.id);
+        waLink.className = alreadySent
+          ? "btn btn-sm btn-whatsapp is-sent"
+          : "btn btn-sm btn-whatsapp";
+        waLink.href = buildWhatsAppUrl(guest);
+        waLink.target = "_blank";
+        waLink.rel = "noopener noreferrer";
+        waLink.dataset.guestId = guest.id;
+
+        const waLabel = document.createElement("span");
+        waLabel.textContent = alreadySent ? "נשלח ✓ (שלח שוב)" : "שלח וואטסאפ";
+        waLink.append(createWhatsAppIconSvg(), waLabel);
+
+        waLink.addEventListener("click", (event) => {
+          const formattedPhone = formatPhoneForWhatsApp(guest.phone);
+          if (!formattedPhone) {
+            event.preventDefault();
+            alert("לא ניתן לפתוח וואטסאפ: מספר הטלפון של האורח אינו תקין.");
+            return;
+          }
+          waLink.href = buildWhatsAppUrl(guest);
+          markGuestAsSent(guest.id);
+          waLink.classList.add("is-sent");
+          waLabel.textContent = "נשלח ✓ (שלח שוב)";
+        });
+
+        // כפתור מחיקה
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn btn-sm btn-danger-outline";
+        deleteBtn.textContent = "מחק";
+        deleteBtn.addEventListener("click", () => handleDeleteGuest(guest, deleteBtn));
+
+        actionsDiv.append(waLink, deleteBtn);
+        tdActions.appendChild(actionsDiv);
+
+        tr.append(tdName, tdPhone, tdCount, tdDietary, tdActions);
+        fragment.appendChild(tr);
+      });
+
+      guestsTbody.appendChild(fragment);
+    }
+
+    async function handleDeleteGuest(guest, buttonEl) {
+      const confirmed = window.confirm(
+        `האם למחוק את אישור ההגעה של "${guest.fullName || "אורח ללא שם"}"? פעולה זו אינה ניתנת לביטול.`
+      );
+      if (!confirmed) return;
+
+      buttonEl.disabled = true;
+      buttonEl.textContent = "מוחק...";
+
+      try {
+        await deleteDoc(doc(db, "rsvps", guest.id));
+      } catch (error) {
+        console.error("Error deleting RSVP:", error);
+        alert("אירעה שגיאה במחיקת הרשומה. אנא נסו שוב.");
+        buttonEl.disabled = false;
+        buttonEl.textContent = "מחק";
+      }
+    }
+
+    function startRealtimeListener() {
+      if (unsubscribeRsvps) {
+        unsubscribeRsvps();
+      }
+
+      dashboardAlert.classList.add("hidden");
+      connectionStatus.innerHTML =
+        '<span class="live-dot" aria-hidden="true"></span><span>מתחבר בזמן אמת...</span>';
+
+      const rsvpsRef = collection(db, "rsvps");
+
+      unsubscribeRsvps = onSnapshot(
+        rsvpsRef,
+        (snapshot) => {
+          const guests = [];
+          snapshot.forEach((docSnap) => {
+            guests.push({
+              id: docSnap.id,
+              ...docSnap.data()
+            });
+          });
+
+          // מיון מהחדש לישן בצד הלקוח (פועל גם אם מסמך עדיין ממתין ל-serverTimestamp)
+          guests.sort((a, b) => {
+            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            return timeB - timeA;
+          });
+
+          allGuests = guests;
+          connectionStatus.innerHTML =
+            '<span class="live-dot" aria-hidden="true"></span><span>מחובר ומתעדכן בזמן אמת</span>';
+
+          renderSummaryCards(allGuests);
+          updateTemplatePreview();
+          renderGuestsTable();
+        },
+        (error) => {
+          console.error("Firestore onSnapshot error:", error);
+          connectionStatus.textContent = "שגיאת חיבור למסד הנתונים";
+          dashboardAlert.textContent =
+            "לא ניתן לטעון את רשימת האורחים מ-Firestore. אנא בדקו את כללי האבטחה (Firestore Rules) ואת החיבור לאינטרנט.";
+          dashboardAlert.classList.remove("hidden");
+        }
+      );
+    }
+
+    // חיפוש וסינון
+    searchInput.addEventListener("input", renderGuestsTable);
+    dietaryFilter.addEventListener("change", renderGuestsTable);
+
+    // =========================================================================
+    // נעילה ופתיחה של לוח הניהול בסיסמה
+    // =========================================================================
+
+    function unlockDashboard() {
+      lockOverlay.classList.add("hidden");
+      adminDashboard.classList.remove("hidden");
+      passcodeInput.value = "";
+      passcodeError.classList.remove("visible");
+      passcodeInput.classList.remove("is-invalid");
+      sessionStorage.setItem(STORAGE_KEYS.UNLOCKED, "true");
+      initTemplate();
+      startRealtimeListener();
+    }
+
+    function lockDashboard() {
+      if (unsubscribeRsvps) {
+        unsubscribeRsvps();
+        unsubscribeRsvps = null;
+      }
+      sessionStorage.removeItem(STORAGE_KEYS.UNLOCKED);
+      adminDashboard.classList.add("hidden");
+      lockOverlay.classList.remove("hidden");
+      passcodeInput.value = "";
+      passcodeInput.focus();
+    }
+
+    passcodeForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const entered = passcodeInput.value.trim();
+
+      if (entered === ADMIN_PASSCODE) {
+        unlockDashboard();
+      } else {
+        passcodeInput.classList.add("is-invalid");
+        passcodeError.textContent = "סיסמה שגויה, אנא נסו שוב.";
+        passcodeError.classList.add("visible");
+        passcodeInput.select();
+      }
+    });
+
+    passcodeInput.addEventListener("input", () => {
+      passcodeInput.classList.remove("is-invalid");
+      passcodeError.classList.remove("visible");
+    });
+
+    lockBtn.addEventListener("click", lockDashboard);
+
+    // בדיקה אם לוח הניהול כבר נפתח בסשן הנוכחי
+    if (sessionStorage.getItem(STORAGE_KEYS.UNLOCKED) === "true") {
+      unlockDashboard();
+    } else {
+      passcodeInput.focus();
+    }
+  </script>
+</body>
+</html>

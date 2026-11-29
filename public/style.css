@@ -1,0 +1,1119 @@
+/* ==========================================================================
+   Event Invitation & RSVP Application - Shared Stylesheet (Hebrew RTL)
+   Mobile-first, responsive, elegant wedding/event aesthetic
+   ========================================================================== */
+
+:root {
+  /* Color Palette - Warm Ivory, Sage & Champagne Gold */
+  --bg-page: #faf8f5;
+  --bg-card: #ffffff;
+  --bg-subtle: #f4f0ea;
+  --bg-input: #fcfbf9;
+
+  --text-primary: #2a2826;
+  --text-secondary: #635d56;
+  --text-muted: #8c847b;
+
+  --accent-primary: #5b7360;
+  --accent-primary-hover: #495e4e;
+  --accent-primary-soft: rgba(91, 115, 96, 0.1);
+  --accent-gold: #b8986a;
+  --accent-gold-soft: rgba(184, 152, 106, 0.14);
+
+  --whatsapp-green: #20b858;
+  --whatsapp-green-hover: #199b48;
+  --danger-color: #c74747;
+  --danger-soft: #fdf2f2;
+  --danger-hover: #a83737;
+
+  --border-color: #e8e1d7;
+  --border-strong: #d6ccc0;
+
+  /* Shadows & Radii */
+  --shadow-sm: 0 2px 8px rgba(42, 40, 38, 0.04);
+  --shadow-md: 0 10px 30px rgba(42, 40, 38, 0.07);
+  --shadow-lg: 0 20px 50px rgba(42, 40, 38, 0.12);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: "Heebo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Frank Ruhl Libre", "Heebo", Georgia, serif;
+
+  /* Transitions */
+  --transition: 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(184, 152, 106, 0.1) 0%, transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(91, 115, 96, 0.09) 0%, transparent 45%);
+  background-attachment: fixed;
+  line-height: 1.6;
+  min-height: 100vh;
+  direction: rtl;
+  text-align: right;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Layout Containers
+   ========================================================================== */
+
+.page-wrapper {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.admin-wrapper {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 56px;
+}
+
+/* ==========================================================================
+   Cards
+   ========================================================================== */
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 24px 20px;
+}
+
+.card + .card {
+  margin-top: 20px;
+}
+
+/* ==========================================================================
+   Guest Invitation Page (index.html)
+   ========================================================================== */
+
+.invitation-card {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding: 36px 22px 28px;
+  margin-bottom: 20px;
+}
+
+.invitation-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--accent-primary), var(--accent-gold), var(--accent-primary));
+}
+
+.invitation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gold-soft);
+  color: #8b6c40;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  margin-bottom: 14px;
+}
+
+.invitation-names {
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 7vw, 3rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.invitation-names .amp {
+  color: var(--accent-gold);
+  font-weight: 400;
+  margin: 0 6px;
+}
+
+.invitation-subtitle {
+  color: var(--text-secondary);
+  font-size: 1.02rem;
+  max-width: 400px;
+  margin: 0 auto 24px;
+}
+
+.divider-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 24px;
+  max-width: 240px;
+  color: var(--accent-gold);
+}
+
+.divider-ornament::before,
+.divider-ornament::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+}
+
+.event-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  text-align: right;
+}
+
+.event-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+}
+
+.event-detail-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.event-detail-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.event-detail-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.event-detail-value {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   Form Styles
+   ========================================================================== */
+
+.section-header {
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.section-desc {
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.required-star {
+  color: var(--danger-color);
+  margin-right: 2px;
+}
+
+.form-control {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  background: var(--bg-input);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 1rem;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+  appearance: none;
+}
+
+.form-control:hover {
+  border-color: var(--border-strong);
+}
+
+.form-control:focus {
+  outline: none;
+  background: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
+}
+
+.form-control.is-invalid {
+  border-color: var(--danger-color);
+  box-shadow: 0 0 0 3px rgba(199, 71, 71, 0.1);
+}
+
+.form-control[dir="ltr"] {
+  text-align: left;
+}
+
+select.form-control {
+  cursor: pointer;
+  padding-left: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23635d56' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 12px center;
+  background-size: 18px;
+}
+
+textarea.form-control {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.field-error {
+  display: none;
+  margin-top: 5px;
+  font-size: 0.84rem;
+  color: var(--danger-color);
+  font-weight: 500;
+}
+
+.field-error.visible {
+  display: block;
+}
+
+.dietary-notes-group {
+  animation: fadeSlideIn 0.25s ease-out;
+}
+
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-error {
+  background: var(--danger-soft);
+  border: 1px solid rgba(199, 71, 71, 0.25);
+  color: var(--danger-hover);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--transition), transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(91, 115, 96, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+  box-shadow: 0 6px 18px rgba(91, 115, 96, 0.32);
+}
+
+.btn-secondary {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #ebe5dc;
+}
+
+.btn-sm {
+  min-height: 38px;
+  padding: 7px 14px;
+  font-size: 0.88rem;
+  border-radius: 9px;
+}
+
+.btn-whatsapp {
+  background: var(--whatsapp-green);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(32, 184, 88, 0.22);
+}
+
+.btn-whatsapp:hover:not(:disabled) {
+  background: var(--whatsapp-green-hover);
+}
+
+.btn-whatsapp.is-sent {
+  background: #178c43;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: var(--danger-color);
+  border: 1px solid rgba(199, 71, 71, 0.35);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger-color);
+}
+
+/* Spinner inside buttons */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ==========================================================================
+   Confirmation State (index.html)
+   ========================================================================== */
+
+.confirmation-box {
+  text-align: center;
+  padding: 16px 6px;
+  animation: fadeSlideIn 0.35s ease-out;
+}
+
+.confirmation-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirmation-title {
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.confirmation-message {
+  color: var(--text-secondary);
+  font-size: 1rem;
+  margin-bottom: 22px;
+}
+
+.confirmation-summary {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  text-align: right;
+  display: grid;
+  gap: 10px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.94rem;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border-strong);
+}
+
+.summary-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.summary-row .label {
+  color: var(--text-muted);
+}
+
+.summary-row .value {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.page-footer {
+  text-align: center;
+  margin-top: 26px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Admin Passcode Lock Overlay (admin.html)
+   ========================================================================== */
+
+.lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(42, 40, 38, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.lock-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 32px 24px;
+  text-align: center;
+  animation: fadeSlideIn 0.25s ease-out;
+}
+
+.lock-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lock-card h1 {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  margin-bottom: 6px;
+}
+
+.lock-card p {
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+  margin-bottom: 22px;
+}
+
+.lock-card .form-control {
+  text-align: center;
+  letter-spacing: 0.18em;
+  font-size: 1.15rem;
+}
+
+/* ==========================================================================
+   Admin Dashboard Layout & Header (admin.html)
+   ========================================================================== */
+
+.admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.admin-title-group h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 4.5vw, 2.1rem);
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--accent-primary);
+  font-weight: 500;
+}
+
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--whatsapp-green);
+  box-shadow: 0 0 0 3px rgba(32, 184, 88, 0.22);
+  animation: pulse 2s infinite;
+}
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Summary Stats Grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.stat-icon.gold {
+  background: var(--accent-gold-soft);
+  color: #8b6c40;
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.stat-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* Dietary Pills inside Stat Card */
+.dietary-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.dietary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.dietary-pill strong {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+/* WhatsApp Template Card */
+.template-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.template-header h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.template-tip {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.code-chip {
+  display: inline-block;
+  direction: ltr;
+  background: var(--accent-gold-soft);
+  color: #7c5e35;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.template-preview {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #f1f8f3;
+  border: 1px solid rgba(32, 184, 88, 0.22);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.template-preview-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1a8842;
+  margin-bottom: 4px;
+}
+
+/* Guests Table Controls */
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.table-toolbar h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.table-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.table-filters .form-control {
+  min-height: 42px;
+  padding: 8px 12px;
+  font-size: 0.92rem;
+}
+
+.search-input {
+  flex: 1 1 200px;
+}
+
+.filter-select {
+  flex: 0 1 180px;
+}
+
+/* Responsive Guests Table */
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.guests-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+
+.guests-table thead th {
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.guests-table thead th:first-child {
+  border-top-right-radius: 10px;
+}
+
+.guests-table thead th:last-child {
+  border-top-left-radius: 10px;
+}
+
+.guests-table tbody tr {
+  border-bottom: 1px solid var(--border-color);
+  transition: background var(--transition);
+}
+
+.guests-table tbody tr:hover {
+  background: #fcfaf7;
+}
+
+.guests-table tbody td {
+  padding: 14px;
+  vertical-align: middle;
+  font-size: 0.95rem;
+}
+
+.guest-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guest-date {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.guest-phone {
+  direction: ltr;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.guests-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.dietary-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.dietary-tag.special {
+  background: var(--accent-gold-soft);
+  color: #7c5e35;
+}
+
+.guest-notes {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  max-width: 260px;
+  word-break: break-word;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--text-muted);
+}
+
+.empty-state p {
+  font-size: 1rem;
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+   Animations
+   ========================================================================== */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Mobile-First -> Tablet & Desktop)
+   ========================================================================== */
+
+/* Mobile Card Layout for Admin Table */
+@media (max-width: 767px) {
+  .guests-table thead {
+    display: none;
+  }
+
+  .guests-table,
+  .guests-table tbody,
+  .guests-table tr,
+  .guests-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .guests-table tbody tr {
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  .guests-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .guests-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--border-color);
+  }
+
+  .guests-table tbody td:last-child {
+    border-bottom: none;
+    padding-top: 12px;
+    padding-bottom: 2px;
+  }
+
+  .guests-table tbody td::before {
+    content: attr(data-label);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .guests-table tbody td[data-label="פעולות"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .guests-table tbody td[data-label="פעולות"]::before {
+    display: none;
+  }
+
+  .row-actions {
+    width: 100%;
+  }
+
+  .row-actions .btn-whatsapp {
+    flex: 1;
+  }
+
+  .guest-notes {
+    text-align: left;
+  }
+}
+
+/* Tablet & Up */
+@media (min-width: 640px) {
+  .page-wrapper {
+    padding: 36px 24px 64px;
+  }
+
+  .admin-wrapper {
+    padding: 32px 24px 64px;
+  }
+
+  .card {
+    padding: 30px 28px;
+  }
+
+  .invitation-card {
+    padding: 44px 36px 36px;
+  }
+
+  .event-details-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .event-detail-item.full-span {
+    grid-column: 1 / -1;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stat-card.dietary-card {
+    grid-column: 1 / -1;
+  }
+
+  .table-filters {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+}
+
+/* Desktop */
+@media (min-width: 960px) {
+  .stats-grid {
+    grid-template-columns: 1fr 1fr 1.8fr;
+  }
+
+  .stat-card.dietary-card {
+    grid-column: auto;
+  }
+}
