@@ -1162,9 +1162,7 @@ textarea.form-control {
 /* Broadcast Banner */
 .broadcast-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 14px;
   margin-top: 16px;
   padding: 16px 18px;
@@ -1186,9 +1184,16 @@ textarea.form-control {
 }
 
 .broadcast-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .broadcast-bar-actions {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* Auto WhatsApp Sender Status & Live Progress */
@@ -1656,6 +1661,46 @@ textarea.form-control {
   margin: 6px 0 10px;
   border: 1px solid rgba(32, 184, 88, 0.2);
   object-fit: contain;
+}
+
+/* Event Details Editor (admin.html) & Waze Link (index.html) */
+.event-editor-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .event-editor-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .event-editor-grid .full-span {
+    grid-column: 1 / -1;
+  }
+}
+
+.waze-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--accent-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  width: fit-content;
+  transition: all var(--transition);
+}
+
+.waze-nav-link:hover {
+  background: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
 }
 
 @media (max-width: 639px) {

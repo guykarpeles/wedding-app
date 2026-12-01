@@ -405,18 +405,24 @@
         <img id="qr-scan-img" class="qr-scan-img" alt="קוד QR לחיבור וואטסאפ">
       </div>
 
-      <!-- פס שליחה לכל המאגר בלחיצה אחת -->
+      <!-- פס שליחה לכל המאגר בלחיצה אחת (4 קהלי יעד) -->
       <div class="broadcast-bar">
         <div class="broadcast-bar-text">
-          <h3>שליחה אוטומטית לכל המאגר בכפתור אחד</h3>
-          <p>לוחצים פעם אחת — והמערכת שולחת אוטומטית ברקע את ההודעה והלינק האישי לכל המוזמנים בלי לפתוח וואטסאפ לכל אדם.</p>
+          <h3>שליחה אוטומטית בכפתור אחד</h3>
+          <p>בחר למי לשלוח — והמערכת תשלח אוטומטית ברקע את ההודעה (והתמונה אם צורפה) עם השם והלינק האישי של כל מוזמן.</p>
         </div>
         <div class="broadcast-bar-actions">
           <button type="button" id="send-all-unsent-btn" class="btn btn-whatsapp">
-            שלח אוטומטית לכל מי שטרם קיבל (0)
+            שלח למי שטרם נשלח אליו (0)
+          </button>
+          <button type="button" id="send-everyone-btn" class="btn btn-primary">
+            שלח לכולם (0)
           </button>
           <button type="button" id="send-all-pending-btn" class="btn btn-secondary">
-            שלח תזכורת אוטומטית למי שטרם ענה (0)
+            שלח למי שטרם אישר הגעה (0)
+          </button>
+          <button type="button" id="send-all-attending-btn" class="btn btn-secondary">
+            שלח למי שכן אישר הגעה (0)
           </button>
         </div>
       </div>
@@ -488,7 +494,76 @@
       </div>
     </section>
 
-    <!-- 5. ניהול כתובות אימייל מורשות לניהול (מסונכרן בזמן אמת עם קולקציית admins ב-Firebase) -->
+    <!-- 5. עריכת פרטי ההזמנה (מתעדכן מיד בכל הלינקים של המוזמנים) -->
+    <section class="card" aria-labelledby="event-editor-heading">
+      <div class="template-header">
+        <h2 id="event-editor-heading">עריכת פרטי ההזמנה (הדף שהאורחים רואים)</h2>
+        <a href="index.html" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+          צפייה בדף ההזמנה ↗
+        </a>
+      </div>
+      <p class="template-tip">
+        כל שינוי שתשמרו כאן יתעדכן מיד בכל הלינקים האישיים של האורחים — בלי צורך לגעת בקוד.
+      </p>
+
+      <div id="event-config-feedback" class="alert hidden" role="status"></div>
+
+      <form id="event-config-form" class="event-editor-grid" novalidate>
+        <div>
+          <label for="cfg-badge" class="form-label">כותרת תגית למעלה <span class="required-star">*</span></label>
+          <input type="text" id="cfg-badge" class="form-control" value="הזמנה לחתונה" required maxlength="60">
+        </div>
+
+        <div>
+          <label for="cfg-event-date" class="form-label">תאריך האירוע <span class="required-star">*</span></label>
+          <input type="text" id="cfg-event-date" class="form-control" value="יום חמישי, 15.10.2026" required maxlength="100">
+        </div>
+
+        <div>
+          <label for="cfg-name-1" class="form-label">שם 1 (לדוגמה: כלה / חוגג) <span class="required-star">*</span></label>
+          <input type="text" id="cfg-name-1" class="form-control" value="נועה" required maxlength="60">
+        </div>
+
+        <div>
+          <label for="cfg-name-2" class="form-label">שם 2 (אופציונלי)</label>
+          <input type="text" id="cfg-name-2" class="form-control" value="דניאל" placeholder="השאר ריק לאירוע של אדם אחד" maxlength="60">
+        </div>
+
+        <div class="full-span">
+          <label for="cfg-subtitle" class="form-label">טקסט הזמנה מתחת לשמות</label>
+          <input type="text" id="cfg-subtitle" class="form-control" value="מתרגשים להזמין אתכם לחגוג איתנו את הרגע המיוחד שלנו" maxlength="240">
+        </div>
+
+        <div>
+          <label for="cfg-event-time" class="form-label">שעת קבלת פנים / חופה <span class="required-star">*</span></label>
+          <input type="text" id="cfg-event-time" class="form-control" value="19:30 | חופה בשעה 20:30" required maxlength="100">
+        </div>
+
+        <div>
+          <label for="cfg-footer" class="form-label">משפט סיום בתחתית הדף</label>
+          <input type="text" id="cfg-footer" class="form-control" value="נשמח לחגוג יחד אתכם ♥" maxlength="120">
+        </div>
+
+        <div class="full-span">
+          <label for="cfg-venue" class="form-label">מיקום האירוע (שם האולם וכתובת) <span class="required-star">*</span></label>
+          <input type="text" id="cfg-venue" class="form-control" value='גן האירועים "השדה הירוק", רחוב הגנים 12, תל אביב' required maxlength="200">
+        </div>
+
+        <div class="full-span">
+          <label for="cfg-waze-url" class="form-label">קישור ניווט ל-Waze או Google Maps (אופציונלי)</label>
+          <input type="url" id="cfg-waze-url" class="form-control" dir="ltr" placeholder="https://waze.com/ul/..." maxlength="300">
+          <span class="field-hint">אם יוזן קישור שמתחיל ב-https://, יופיע לאורחים כפתור "ניווט לאירוע" ישירות בהזמנה.</span>
+        </div>
+
+        <div class="full-span">
+          <button type="submit" id="save-event-config-btn" class="btn btn-primary">
+            שמור פרטי הזמנה
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 6. ניהול כתובות אימייל מורשות לניהול (מסונכרן בזמן אמת עם קולקציית admins ב-Firebase) -->
     <section class="card" aria-labelledby="admins-heading">
       <div class="template-header">
         <h2 id="admins-heading">מנהלים מורשים (התחברות עם Google)</h2>
@@ -661,7 +736,9 @@
     const templatePreviewImg = document.getElementById("template-preview-img");
     const resetTemplateBtn = document.getElementById("reset-template-btn");
     const sendAllUnsentBtn = document.getElementById("send-all-unsent-btn");
+    const sendEveryoneBtn = document.getElementById("send-everyone-btn");
     const sendAllPendingBtn = document.getElementById("send-all-pending-btn");
+    const sendAllAttendingBtn = document.getElementById("send-all-attending-btn");
 
     // WhatsApp Image Attachment Elements
     const waImageInput = document.getElementById("wa-image-input");
@@ -710,6 +787,20 @@
     const emptyState = document.getElementById("empty-state");
     const emptyStateText = document.getElementById("empty-state-text");
 
+    // Event Details Editor Elements
+    const eventConfigForm = document.getElementById("event-config-form");
+    const eventConfigFeedback = document.getElementById("event-config-feedback");
+    const cfgBadgeInput = document.getElementById("cfg-badge");
+    const cfgName1Input = document.getElementById("cfg-name-1");
+    const cfgName2Input = document.getElementById("cfg-name-2");
+    const cfgSubtitleInput = document.getElementById("cfg-subtitle");
+    const cfgEventDateInput = document.getElementById("cfg-event-date");
+    const cfgEventTimeInput = document.getElementById("cfg-event-time");
+    const cfgVenueInput = document.getElementById("cfg-venue");
+    const cfgWazeUrlInput = document.getElementById("cfg-waze-url");
+    const cfgFooterInput = document.getElementById("cfg-footer");
+    const saveEventConfigBtn = document.getElementById("save-event-config-btn");
+
     // Admins Management Elements
     const addAdminForm = document.getElementById("add-admin-form");
     const newAdminEmailInput = document.getElementById("new-admin-email");
@@ -745,6 +836,7 @@
     let unsubscribeInvites = null;
     let unsubscribeSenderStatus = null;
     let unsubscribeInviteMedia = null;
+    let unsubscribeEventConfig = null;
     let unsubscribeJobs = null;
     let unsubscribeAdmins = null;
     let senderCheckInterval = null;
@@ -1779,10 +1871,16 @@
       }
 
       const willIncludeImage = Boolean(savedInviteMedia?.base64 && waIncludeImageCheckbox.checked);
-      const modeText = mode === "pending" ? "תזכורת" : "הזמנה אישית";
+      const modeLabels = {
+        unsent: "לכל מי שטרם נשלחה אליו הודעה",
+        all: "לכל המוזמנים במאגר",
+        pending: "לכל מי שטרם אישר הגעה",
+        attending: "לכל מי שאישר הגעה"
+      };
+      const modeText = modeLabels[mode] || "למוזמנים שנבחרו";
       const imgNote = willIncludeImage ? " (כולל התמונה המצורפת 🖼️)" : "";
       const confirmed = window.confirm(
-        `לשלוח עכשיו אוטומטית בוואטסאפ ${modeText}${imgNote} ל-${targetGuests.length} מוזמנים?\n` +
+        `לשלוח עכשיו אוטומטית בוואטסאפ ${modeText}${imgNote} (${targetGuests.length} מוזמנים)?\n` +
           "ההודעות יישלחו ברקע אחת אחרי השנייה עם השם והלינק האישי של כל מוזמן."
       );
       if (!confirmed) return;
@@ -1829,9 +1927,18 @@
       startAutoSendJob(unsent, "unsent");
     });
 
+    sendEveryoneBtn.addEventListener("click", () => {
+      startAutoSendJob([...allGuests], "all");
+    });
+
     sendAllPendingBtn.addEventListener("click", () => {
       const pending = allGuests.filter((g) => (g.status || "pending") === "pending");
       startAutoSendJob(pending, "pending");
+    });
+
+    sendAllAttendingBtn.addEventListener("click", () => {
+      const attending = allGuests.filter((g) => g.status === "attending");
+      startAutoSendJob(attending, "attending");
     });
 
     // =========================================================================
@@ -1880,11 +1987,17 @@
       statDeclinedCount.textContent = declinedCount.toLocaleString("he-IL");
       statPendingCount.textContent = pendingCount.toLocaleString("he-IL");
 
-      sendAllUnsentBtn.textContent = `שלח אוטומטית לכל מי שטרם קיבל (${unsentCount})`;
+      sendAllUnsentBtn.textContent = `שלח למי שטרם נשלח אליו (${unsentCount})`;
       sendAllUnsentBtn.disabled = unsentCount === 0;
 
-      sendAllPendingBtn.textContent = `שלח תזכורת אוטומטית למי שטרם ענה (${pendingCount})`;
+      sendEveryoneBtn.textContent = `שלח לכולם (${guests.length})`;
+      sendEveryoneBtn.disabled = guests.length === 0;
+
+      sendAllPendingBtn.textContent = `שלח למי שטרם אישר הגעה (${pendingCount})`;
       sendAllPendingBtn.disabled = pendingCount === 0;
+
+      sendAllAttendingBtn.textContent = `שלח למי שכן אישר הגעה (${attendingCount})`;
+      sendAllAttendingBtn.disabled = attendingCount === 0;
 
       statDietaryBreakdown.innerHTML = "";
       dietaryCategories.forEach((category) => {
@@ -2139,6 +2252,74 @@
     }
 
     // =========================================================================
+    // עריכת פרטי ההזמנה הציבורית (eventConfig/main)
+    // =========================================================================
+
+    function populateEventConfigForm(cfg) {
+      if (!cfg) return;
+      if (typeof cfg.badge === "string") cfgBadgeInput.value = cfg.badge;
+      if (typeof cfg.coupleName1 === "string") cfgName1Input.value = cfg.coupleName1;
+      if (typeof cfg.coupleName2 === "string") cfgName2Input.value = cfg.coupleName2;
+      if (typeof cfg.subtitle === "string") cfgSubtitleInput.value = cfg.subtitle;
+      if (typeof cfg.eventDate === "string") cfgEventDateInput.value = cfg.eventDate;
+      if (typeof cfg.eventTime === "string") cfgEventTimeInput.value = cfg.eventTime;
+      if (typeof cfg.venue === "string") cfgVenueInput.value = cfg.venue;
+      if (typeof cfg.wazeUrl === "string") cfgWazeUrlInput.value = cfg.wazeUrl;
+      if (typeof cfg.footerText === "string") cfgFooterInput.value = cfg.footerText;
+    }
+
+    eventConfigForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      eventConfigFeedback.classList.add("hidden");
+
+      const badge = cfgBadgeInput.value.trim();
+      const coupleName1 = cfgName1Input.value.trim();
+      const coupleName2 = cfgName2Input.value.trim();
+      const subtitle = cfgSubtitleInput.value.trim();
+      const eventDate = cfgEventDateInput.value.trim();
+      const eventTime = cfgEventTimeInput.value.trim();
+      const venue = cfgVenueInput.value.trim();
+      const wazeUrl = cfgWazeUrlInput.value.trim();
+      const footerText = cfgFooterInput.value.trim();
+
+      if (!badge || !coupleName1 || !eventDate || !eventTime || !venue) {
+        showFeedback(eventConfigFeedback, "אנא מלאו את כל שדות החובה (כותרת, שם, תאריך, שעה ומיקום).", true);
+        return;
+      }
+
+      if (wazeUrl && !wazeUrl.startsWith("https://")) {
+        showFeedback(eventConfigFeedback, "קישור הניווט חייב להתחיל ב-https:// (לדוגמה: https://waze.com/ul/...).", true);
+        cfgWazeUrlInput.focus();
+        return;
+      }
+
+      saveEventConfigBtn.disabled = true;
+      saveEventConfigBtn.textContent = "שומר פרטים...";
+
+      try {
+        await setDoc(doc(db, "eventConfig", "main"), {
+          badge,
+          coupleName1,
+          coupleName2,
+          subtitle,
+          eventDate,
+          eventTime,
+          venue,
+          wazeUrl,
+          footerText,
+          updatedAt: serverTimestamp()
+        });
+        showFeedback(eventConfigFeedback, "פרטי ההזמנה נשמרו בהצלחה ומוצגים עכשיו לכל האורחים!", false);
+      } catch (error) {
+        console.error("Error saving eventConfig:", error);
+        showFeedback(eventConfigFeedback, "אירעה שגיאה בשמירת פרטי ההזמנה. אנא נסו שוב.", true);
+      } finally {
+        saveEventConfigBtn.disabled = false;
+        saveEventConfigBtn.textContent = "שמור פרטי הזמנה";
+      }
+    });
+
+    // =========================================================================
     // ניהול רשימת המנהלים המורשים (קולקציית admins ב-Firebase)
     // =========================================================================
 
@@ -2237,6 +2418,7 @@
       if (unsubscribeInvites) { unsubscribeInvites(); unsubscribeInvites = null; }
       if (unsubscribeSenderStatus) { unsubscribeSenderStatus(); unsubscribeSenderStatus = null; }
       if (unsubscribeInviteMedia) { unsubscribeInviteMedia(); unsubscribeInviteMedia = null; }
+      if (unsubscribeEventConfig) { unsubscribeEventConfig(); unsubscribeEventConfig = null; }
       if (unsubscribeJobs) { unsubscribeJobs(); unsubscribeJobs = null; }
       if (unsubscribeAdmins) { unsubscribeAdmins(); unsubscribeAdmins = null; }
       if (senderCheckInterval) { clearInterval(senderCheckInterval); senderCheckInterval = null; }
@@ -2310,6 +2492,18 @@
         () => {
           savedInviteMedia = null;
           renderInviteMediaUI();
+        }
+      );
+
+      unsubscribeEventConfig = onSnapshot(
+        doc(db, "eventConfig", "main"),
+        (snap) => {
+          if (snap.exists()) {
+            populateEventConfigForm(snap.data());
+          }
+        },
+        (error) => {
+          console.error("eventConfig listener error:", error);
         }
       );
 

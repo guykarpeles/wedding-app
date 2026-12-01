@@ -205,7 +205,7 @@ service cloud.firestore {
           'total', 'sent', 'failed', 'currentGuestName', 'errors',
           'createdAt', 'startedAt', 'completedAt', 'updatedAt'
         ]) &&
-        data.mode in ['unsent', 'pending'] &&
+        data.mode in ['unsent', 'all', 'pending', 'attending'] &&
         data.template is string && data.template.size() >= 1 && data.template.size() <= 2000 &&
         isValidBaseUrl(data.baseUrl) &&
         data.guestIds is list && data.guestIds.size() >= 1 && data.guestIds.size() <= 500 &&
@@ -227,6 +227,24 @@ service cloud.firestore {
         data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
         data.base64 is string && data.base64.size() >= 100 && data.base64.size() <= 800000 &&
         data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidEventConfigDoc(data) {
+      return hasOnlyAllowedFields([
+          'badge', 'coupleName1', 'coupleName2', 'subtitle',
+          'eventDate', 'eventTime', 'venue', 'wazeUrl', 'footerText', 'updatedAt'
+        ]) &&
+        data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 60 &&
+        data.coupleName1 is string && data.coupleName1.size() >= 1 && data.coupleName1.size() <= 60 &&
+        data.coupleName2 is string && data.coupleName2.size() <= 60 &&
+        data.subtitle is string && data.subtitle.size() <= 240 &&
+        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 100 &&
+        data.eventTime is string && data.eventTime.size() >= 1 && data.eventTime.size() <= 100 &&
+        data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 200 &&
+        data.wazeUrl is string && data.wazeUrl.size() <= 300 &&
+        (data.wazeUrl == '' || data.wazeUrl.matches('^https://.*')) &&
+        data.footerText is string && data.footerText.size() <= 120 &&
         isOptionalTimestamp(data, 'updatedAt');
     }
 
@@ -316,6 +334,16 @@ service cloud.firestore {
           docId == 'inviteMedia' &&
           isValidInviteMediaDoc(request.resource.data)
         );
+      allow delete: if isAdmin();
+    }
+
+    // Public Event Invitation Details (NO PII - Editable ONLY by Authorized Admins)
+    match /eventConfig/{docId} {
+      allow get: if isAuthenticated() && docId == 'main';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        docId == 'main' &&
+        isValidEventConfigDoc(request.resource.data);
       allow delete: if isAdmin();
     }
 

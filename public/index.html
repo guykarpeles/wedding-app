@@ -16,15 +16,13 @@
          כרטיס ההזמנה - ניתן לערוך כאן בקלות את שמות החוגגים, התאריך והמיקום
          ================================================================ -->
     <header class="card invitation-card">
-      <span class="invitation-badge">הזמנה לחתונה</span>
+      <span id="event-badge" class="invitation-badge">הזמנה לחתונה</span>
 
-      <!-- ערוך כאן את שמות בני הזוג -->
-      <h1 class="invitation-names">
+      <h1 id="event-names" class="invitation-names">
         נועה <span class="amp">&amp;</span> דניאל
       </h1>
 
-      <!-- ערוך כאן את טקסט ההזמנה -->
-      <p class="invitation-subtitle">
+      <p id="event-subtitle" class="invitation-subtitle">
         מתרגשים להזמין אתכם לחגוג איתנו את הרגע המיוחד שלנו
       </p>
 
@@ -35,7 +33,6 @@
       </div>
 
       <div class="event-details-grid">
-        <!-- ערוך כאן את תאריך האירוע -->
         <div class="event-detail-item">
           <div class="event-detail-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -47,11 +44,10 @@
           </div>
           <div class="event-detail-text">
             <span class="event-detail-label">תאריך</span>
-            <span class="event-detail-value">יום חמישי, 15.10.2026</span>
+            <span id="event-date" class="event-detail-value">יום חמישי, 15.10.2026</span>
           </div>
         </div>
 
-        <!-- ערוך כאן את שעת קבלת הפנים -->
         <div class="event-detail-item">
           <div class="event-detail-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -61,11 +57,10 @@
           </div>
           <div class="event-detail-text">
             <span class="event-detail-label">קבלת פנים</span>
-            <span class="event-detail-value">19:30 | חופה בשעה 20:30</span>
+            <span id="event-time" class="event-detail-value">19:30 | חופה בשעה 20:30</span>
           </div>
         </div>
 
-        <!-- ערוך כאן את שם האולם והכתובת -->
         <div class="event-detail-item full-span">
           <div class="event-detail-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -75,7 +70,10 @@
           </div>
           <div class="event-detail-text">
             <span class="event-detail-label">מיקום האירוע</span>
-            <span class="event-detail-value">גן האירועים "השדה הירוק", רחוב הגנים 12, תל אביב</span>
+            <span id="event-venue" class="event-detail-value">גן האירועים "השדה הירוק", רחוב הגנים 12, תל אביב</span>
+            <a id="event-waze-link" class="waze-nav-link hidden" href="#" target="_blank" rel="noopener noreferrer">
+              ניווט לאירוע (Waze / מפה) ↗
+            </a>
           </div>
         </div>
       </div>
@@ -244,7 +242,7 @@
       </div>
     </section>
 
-    <footer class="page-footer">
+    <footer id="event-footer" class="page-footer">
       נשמח לחגוג יחד אתכם &hearts;
     </footer>
   </main>
@@ -512,16 +510,56 @@
       }
     });
 
-    // טעינת ההזמנה האישית לפי הטוקן המאובטח ?g=TOKEN (ללא חשיפת מספרי טלפון)
+    // Event Header Elements
+    const eventBadgeEl = document.getElementById("event-badge");
+    const eventNamesEl = document.getElementById("event-names");
+    const eventSubtitleEl = document.getElementById("event-subtitle");
+    const eventDateEl = document.getElementById("event-date");
+    const eventTimeEl = document.getElementById("event-time");
+    const eventVenueEl = document.getElementById("event-venue");
+    const eventWazeLinkEl = document.getElementById("event-waze-link");
+    const eventFooterEl = document.getElementById("event-footer");
+
+    function applyEventConfig(cfg) {
+      if (!cfg) return;
+      if (cfg.badge) eventBadgeEl.textContent = cfg.badge;
+
+      if (cfg.coupleName1) {
+        eventNamesEl.innerHTML = "";
+        eventNamesEl.appendChild(document.createTextNode(cfg.coupleName1));
+        if (cfg.coupleName2) {
+          const amp = document.createElement("span");
+          amp.className = "amp";
+          amp.textContent = "&";
+          eventNamesEl.append(" ", amp, " ", document.createTextNode(cfg.coupleName2));
+        }
+        const titleNames = cfg.coupleName2 ? `${cfg.coupleName1} & ${cfg.coupleName2}` : cfg.coupleName1;
+        document.title = `${titleNames} | אישור הגעה`;
+      }
+
+      if (typeof cfg.subtitle === "string") {
+        eventSubtitleEl.textContent = cfg.subtitle;
+        eventSubtitleEl.classList.toggle("hidden", !cfg.subtitle.trim());
+      }
+      if (cfg.eventDate) eventDateEl.textContent = cfg.eventDate;
+      if (cfg.eventTime) eventTimeEl.textContent = cfg.eventTime;
+      if (cfg.venue) eventVenueEl.textContent = cfg.venue;
+      if (typeof cfg.footerText === "string" && cfg.footerText.trim()) {
+        eventFooterEl.textContent = cfg.footerText;
+      }
+
+      if (typeof cfg.wazeUrl === "string" && cfg.wazeUrl.startsWith("https://")) {
+        eventWazeLinkEl.href = cfg.wazeUrl;
+        eventWazeLinkEl.classList.remove("hidden");
+      } else {
+        eventWazeLinkEl.classList.add("hidden");
+      }
+    }
+
+    // טעינת פרטי ההזמנה וההזמנה האישית לפי הטוקן המאובטח ?g=TOKEN (ללא חשיפת מספרי טלפון)
     async function loadGuestFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const inviteToken = (params.get("g") || "").trim();
-
-      if (!inviteToken || inviteToken.length < 16) {
-        loadingState.classList.add("hidden");
-        invalidLinkState.classList.remove("hidden");
-        return;
-      }
 
       try {
         // אימות אנונימי שקוף כדי שכל בקשה ל-Firestore תהיה מאומתת
@@ -529,8 +567,25 @@
           await signInAnonymously(auth);
         }
 
-        const inviteRef = doc(db, "invites", inviteToken);
-        const snap = await getDoc(inviteRef);
+        // טעינת פרטי האירוע העדכניים מהלוח במקביל לטעינת ההזמנה האישית
+        const configPromise = getDoc(doc(db, "eventConfig", "main")).catch(() => null);
+
+        if (!inviteToken || inviteToken.length < 16) {
+          const cfgSnap = await configPromise;
+          if (cfgSnap?.exists()) applyEventConfig(cfgSnap.data());
+          loadingState.classList.add("hidden");
+          invalidLinkState.classList.remove("hidden");
+          return;
+        }
+
+        const [cfgSnap, snap] = await Promise.all([
+          configPromise,
+          getDoc(doc(db, "invites", inviteToken))
+        ]);
+
+        if (cfgSnap?.exists()) {
+          applyEventConfig(cfgSnap.data());
+        }
 
         if (!snap.exists()) {
           loadingState.classList.add("hidden");
