@@ -119,12 +119,13 @@ function startHeartbeat() {
 
 const executablePath = detectLocalBrowserPath();
 const puppeteerConfig = {
-  headless: true,
+  headless: false,
+  defaultViewport: null,
   args: [
     "--no-sandbox",
     "--disable-setuid-sandbox",
     "--disable-dev-shm-usage",
-    "--disable-gpu"
+    "--window-size=1024,768"
   ]
 };
 if (executablePath) {
@@ -141,7 +142,18 @@ if (executablePath) {
 
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: "./.wwebjs_auth" }),
+  webVersionCache: { type: "none" },
+  userAgent:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   puppeteer: puppeteerConfig
+});
+
+client.on("loading_screen", (percent, message) => {
+  console.log(`טוען וואטסאפ: ${percent}% (${message})`);
+});
+
+client.on("change_state", (state) => {
+  console.log(`מצב חיבור וואטסאפ: ${state}`);
 });
 
 client.on("qr", async (qr) => {
