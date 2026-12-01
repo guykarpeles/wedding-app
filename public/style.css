@@ -1327,6 +1327,73 @@ textarea.form-control {
   background: #ffffff;
 }
 
+/* Google Sign-In Button & Admin Allowlist */
+.btn-google {
+  background: #ffffff;
+  color: #2a2826;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-google:hover:not(:disabled) {
+  background: #f7f4ef;
+  border-color: #b8aea0;
+}
+
+.admin-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  direction: ltr;
+}
+
+.admins-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.admin-row-email {
+  direction: ltr;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.admin-row-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-right: 8px;
+}
+
+.add-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.add-admin-row .form-control {
+  flex: 1 1 240px;
+}
+
 /* WhatsApp Template Card */
 .template-header {
   display: flex;

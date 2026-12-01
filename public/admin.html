@@ -12,41 +12,55 @@
 </head>
 <body>
   <!-- ================================================================
-       מסך נעילה בסיסמה (Passcode Overlay)
+       מסך התחברות מאובטח עם Google (Firebase Auth)
        ================================================================ -->
-  <div id="lock-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+  <div id="auth-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <div class="lock-card">
       <div class="lock-icon" aria-hidden="true">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
         </svg>
       </div>
-      <h1 id="lock-title">כניסה ללוח ניהול החתונה</h1>
-      <p>אזור זה מיועד לבעלי השמחה בלבד. הזינו את סיסמת הניהול כדי להמשיך.</p>
+      <h1 id="auth-title">כניסה מאובטחת ללוח הניהול</h1>
 
-      <form id="passcode-form" novalidate>
-        <div class="form-group">
-          <label for="passcode-input" class="sr-only">סיסמת ניהול</label>
-          <input
-            type="password"
-            id="passcode-input"
-            class="form-control"
-            dir="ltr"
-            placeholder="••••"
-            autocomplete="current-password"
-            required
-            autofocus
-          >
-          <span id="passcode-error" class="field-error" role="alert"></span>
+      <!-- מצב בדיקת התחברות -->
+      <div id="auth-checking-view">
+        <div class="spinner-dark" aria-hidden="true"></div>
+        <p style="margin-bottom: 0;">בודק הרשאות גישה...</p>
+      </div>
+
+      <!-- מצב התחברות עם Google -->
+      <div id="auth-signin-view" class="hidden">
+        <p>אזור זה מוגן ומיועד לבעלי החתונה המורשים בלבד. התחברו עם חשבון Google המורשה שלכם.</p>
+        <div id="auth-error-alert" class="alert alert-error hidden" role="alert"></div>
+        <button type="button" id="google-signin-btn" class="btn btn-google btn-full btn-lg">
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>התחברות עם Google</span>
+        </button>
+      </div>
+
+      <!-- מצב משתמש מחובר אך אינו ברשימת המנהלים -->
+      <div id="auth-denied-view" class="hidden">
+        <div class="alert alert-error" role="alert" style="justify-content: center; text-align: center;">
+          <span id="auth-denied-text">אין לחשבון זה הרשאת ניהול.</span>
         </div>
-        <button type="submit" class="btn btn-primary btn-full">פתיחת לוח הניהול</button>
-      </form>
+        <p style="font-size: 0.88rem;">
+          רק כתובות אימייל המוגדרות ברשימת המנהלים (קולקציית <span class="code-chip">admins</span> ב-Firebase) רשאיות להיכנס.
+        </p>
+        <button type="button" id="auth-switch-account-btn" class="btn btn-secondary btn-full">
+          התנתק והתחבר עם חשבון Google אחר
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- ================================================================
-       אשף שליחת הודעות וואטסאפ רציפה לכל המאגר (Batch Sender Modal)
+       אשף שליחה ידנית כגיבוי (כאשר השולח האוטומטי במחשב כבוי)
        ================================================================ -->
   <div id="batch-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="batch-title">
     <div class="modal-card">
@@ -109,7 +123,7 @@
   </div>
 
   <!-- ================================================================
-       לוח הניהול הראשי
+       לוח הניהול הראשי (נחשף רק לאחר אימות Google מורשה מול השרת)
        ================================================================ -->
   <main id="admin-dashboard" class="admin-wrapper hidden">
     <header class="admin-header">
@@ -122,8 +136,9 @@
       </div>
 
       <div class="admin-header-actions">
-        <button type="button" id="lock-btn" class="btn btn-secondary btn-sm">
-          נעילה
+        <span id="admin-user-email" class="admin-user-chip"></span>
+        <button type="button" id="signout-btn" class="btn btn-secondary btn-sm">
+          התנתקות
         </button>
       </div>
     </header>
@@ -180,7 +195,7 @@
       </article>
     </section>
 
-    <!-- 2. הוספת מוזמנים למאגר (בודד או הדבקה מרובה) -->
+    <!-- 2. הוספת מוזמנים למאגר -->
     <section class="card" aria-labelledby="add-guest-heading">
       <div class="template-header">
         <h2 id="add-guest-heading">הוספת מוזמנים למאגר</h2>
@@ -223,10 +238,9 @@
         </button>
       </form>
 
-      <!-- הדבקה מרובה (מוסתר כברירת מחדל) -->
       <div id="bulk-import-box" class="bulk-import-box hidden">
         <label for="bulk-guests-input" class="form-label">
-          הדבקת רשימת מוזמנים (שורה לכל מוזמן: שם מלא, טלפון — אפשר גם להעתיק ישירות מאקסל)
+          הדבקת רשימת מוזמנים (שורה לכל מוזמן: שם מלא, טלפון — אפשר להעתיק ישירות מאקסל)
         </label>
         <textarea
           id="bulk-guests-input"
@@ -245,7 +259,7 @@
       </div>
     </section>
 
-    <!-- 3. תבנית הודעת הוואטסאפ + כפתור שליחה לכל המאגר -->
+    <!-- 3. תבנית הודעת הוואטסאפ + כפתור שליחה אוטומטית -->
     <section class="card" aria-labelledby="template-heading">
       <div class="template-header">
         <h2 id="template-heading">הודעת ההזמנה בוואטסאפ ושליחה למאגר</h2>
@@ -254,8 +268,8 @@
         </button>
       </div>
       <p class="template-tip">
-        המערכת תחליף אוטומטית את <span class="code-chip">{name}</span> בשם של כל מוזמן ואת
-        <span class="code-chip">{link}</span> בקישור האישי שלו (שמזהה אותו מראש בלי שיצטרך למלא שם וטלפון).
+        המערכת תחליף אוטומטית את <span class="code-chip">{name}</span> בשם המוזמן ואת
+        <span class="code-chip">{link}</span> בקישור אישי מאובטח (שאינו חושף את מספר הטלפון שלו).
       </p>
 
       <label for="whatsapp-template" class="sr-only">תבנית הודעת וואטסאפ</label>
@@ -281,7 +295,7 @@
         </span>
       </div>
 
-      <!-- תצוגת QR ישירות בלוח הניהול כשממתינים לסריקה -->
+      <!-- תצוגת QR ישירות בלוח הניהול (מוגן למנהלים מורשים בלבד) -->
       <div id="qr-scan-box" class="qr-scan-box hidden">
         <h3>סרוק את קוד ה-QR מהוואטסאפ בטלפון</h3>
         <p>פתח וואטסאפ בטלפון ← מכשירים מקושרים ← קישור מכשיר ← וסרוק את הקוד הזה:</p>
@@ -370,14 +384,59 @@
         </div>
       </div>
     </section>
+
+    <!-- 5. ניהול כתובות אימייל מורשות לניהול (מסונכרן בזמן אמת עם קולקציית admins ב-Firebase) -->
+    <section class="card" aria-labelledby="admins-heading">
+      <div class="template-header">
+        <h2 id="admins-heading">מנהלים מורשים (התחברות עם Google)</h2>
+      </div>
+      <p class="template-tip">
+        רק כתובות ה-Gmail שמופיעות כאן (או בקולקציית <span class="code-chip">admins</span> בקונסול של Firebase) יכולות להתחבר ולנהל את החתונה.
+      </p>
+
+      <div id="admin-manage-feedback" class="alert hidden" role="status"></div>
+
+      <form id="add-admin-form" class="add-admin-row" novalidate>
+        <input
+          type="email"
+          id="new-admin-email"
+          class="form-control"
+          dir="ltr"
+          placeholder="partner@gmail.com"
+          required
+          maxlength="254"
+        >
+        <input
+          type="text"
+          id="new-admin-note"
+          class="form-control"
+          placeholder="תיאור (לדוגמה: כלה / מפיקה)"
+          maxlength="100"
+        >
+        <button type="submit" id="add-admin-btn" class="btn btn-primary btn-sm">
+          + הוסף מנהל מורשה
+        </button>
+      </form>
+
+      <div id="admins-list" class="admins-list"></div>
+    </section>
   </main>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
       getFirestore,
       collection,
       addDoc,
+      getDoc,
+      setDoc,
       updateDoc,
       deleteDoc,
       doc,
@@ -385,20 +444,12 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // =========================================================================
-    // הגדרת סיסמת הניהול - שנה כאן את הסיסמה הרצויה (ברירת מחדל: "1234")
-    // =========================================================================
-    const ADMIN_PASSCODE = "1234";
-
-    // כתובת ברירת מחדל של האתר (משמשת רק אם פותחים את הקובץ מקומית ללא שרת)
+    const BOOTSTRAP_ADMIN_EMAIL = "guy.karpeles@gmail.com";
     const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
-
-    // תבנית הודעת וואטסאפ ברירת מחדל עם {name} ו-{link}
     const DEFAULT_WHATSAPP_TEMPLATE =
       "היי {name}! 💍\nאנחנו מתחתנים ונשמח ממש לחגוג איתך!\nלאישור הגעה מהיר לחץ/י על הקישור האישי שלך:\n{link}";
 
     const STORAGE_KEYS = {
-      UNLOCKED: "wedding_admin_unlocked",
       TEMPLATE: "wedding_admin_wa_template_v2"
     };
 
@@ -412,17 +463,27 @@
       appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
     };
 
-    // Initialize Firebase & Firestore
+    // Initialize Firebase, Auth & Firestore
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
 
-    // DOM Elements
-    const lockOverlay = document.getElementById("lock-overlay");
-    const passcodeForm = document.getElementById("passcode-form");
-    const passcodeInput = document.getElementById("passcode-input");
-    const passcodeError = document.getElementById("passcode-error");
+    // Auth UI Elements
+    const authOverlay = document.getElementById("auth-overlay");
+    const authCheckingView = document.getElementById("auth-checking-view");
+    const authSigninView = document.getElementById("auth-signin-view");
+    const authDeniedView = document.getElementById("auth-denied-view");
+    const authDeniedText = document.getElementById("auth-denied-text");
+    const authErrorAlert = document.getElementById("auth-error-alert");
+    const googleSigninBtn = document.getElementById("google-signin-btn");
+    const authSwitchAccountBtn = document.getElementById("auth-switch-account-btn");
+
+    // Dashboard Elements
     const adminDashboard = document.getElementById("admin-dashboard");
-    const lockBtn = document.getElementById("lock-btn");
+    const adminUserEmailEl = document.getElementById("admin-user-email");
+    const signoutBtn = document.getElementById("signout-btn");
     const connectionStatus = document.getElementById("connection-status");
     const dashboardAlert = document.getElementById("dashboard-alert");
 
@@ -467,7 +528,7 @@
     const autoSendStats = document.getElementById("auto-send-stats");
     const autoSendErrors = document.getElementById("auto-send-errors");
 
-    // Batch Modal Elements
+    // Batch Fallback Modal Elements
     const batchModal = document.getElementById("batch-modal");
     const batchCloseBtn = document.getElementById("batch-close-btn");
     const batchActiveView = document.getElementById("batch-active-view");
@@ -492,11 +553,23 @@
     const emptyState = document.getElementById("empty-state");
     const emptyStateText = document.getElementById("empty-state-text");
 
+    // Admins Management Elements
+    const addAdminForm = document.getElementById("add-admin-form");
+    const newAdminEmailInput = document.getElementById("new-admin-email");
+    const newAdminNoteInput = document.getElementById("new-admin-note");
+    const addAdminBtn = document.getElementById("add-admin-btn");
+    const adminManageFeedback = document.getElementById("admin-manage-feedback");
+    const adminsListEl = document.getElementById("admins-list");
+
     // App State
+    let rawGuests = [];
+    let invitesByToken = new Map();
     let allGuests = [];
     let unsubscribeGuests = null;
+    let unsubscribeInvites = null;
     let unsubscribeSenderStatus = null;
     let unsubscribeJobs = null;
+    let unsubscribeAdmins = null;
     let senderCheckInterval = null;
     let lastSenderDoc = null;
     let activeJob = null;
@@ -505,8 +578,14 @@
     let batchSentCount = 0;
 
     // =========================================================================
-    // כלי עזר לטלפון ישראלי, לינק אישי והודעת וואטסאפ
+    // כלי עזר: טוקן מאובטח, טלפון ישראלי, לינק אישי והודעה
     // =========================================================================
+
+    function generateSecureToken() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
 
     function getSiteBaseUrl() {
       if (window.location.protocol === "http:" || window.location.protocol === "https:") {
@@ -515,8 +594,9 @@
       return FALLBACK_SITE_URL;
     }
 
-    function getPersonalInviteLink(guestId) {
-      return `${getSiteBaseUrl()}/?g=${encodeURIComponent(guestId)}`;
+    function getPersonalInviteLink(guest) {
+      const token = guest.inviteToken || guest.id;
+      return `${getSiteBaseUrl()}/?g=${encodeURIComponent(token)}`;
     }
 
     function normalizePhoneDigits(rawPhone) {
@@ -533,21 +613,16 @@
     function formatPhoneForWhatsApp(rawPhone) {
       const digits = normalizePhoneDigits(rawPhone);
       if (!digits) return "";
-      if (digits.startsWith("00972")) {
-        return "972" + digits.slice(5);
-      }
-      if (digits.startsWith("0")) {
-        return "972" + digits.slice(1);
-      }
+      if (digits.startsWith("00972")) return "972" + digits.slice(5);
+      if (digits.startsWith("0")) return "972" + digits.slice(1);
       return digits;
     }
 
     function buildPersonalizedMessage(guest) {
       const template = templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE;
-      const personalLink = getPersonalInviteLink(guest.id);
       return template
         .replaceAll("{name}", guest.fullName || "")
-        .replaceAll("{link}", personalLink);
+        .replaceAll("{link}", getPersonalInviteLink(guest));
     }
 
     function buildWhatsAppUrl(guest) {
@@ -556,51 +631,80 @@
       return `https://wa.me/${formattedPhone}?text=${encodedMessage}`;
     }
 
-    function showAddFeedback(message, isError = false) {
-      addGuestFeedback.textContent = message;
-      addGuestFeedback.className = isError ? "alert alert-error" : "alert alert-success";
-      addGuestFeedback.classList.remove("hidden");
-    }
-
-    function hideAddFeedback() {
-      addGuestFeedback.classList.add("hidden");
+    function showFeedback(el, message, isError = false) {
+      el.textContent = message;
+      el.className = isError ? "alert alert-error" : "alert alert-success";
+      el.classList.remove("hidden");
     }
 
     // =========================================================================
-    // הוספת מוזמן בודד וייבוא מרובה למאגר
+    // איחוד מידע פרטי (guests) עם תשובות RSVP מאובטחות (invites)
+    // =========================================================================
+
+    function rebuildMergedGuests() {
+      allGuests = rawGuests.map((guest) => {
+        const invite = guest.inviteToken ? invitesByToken.get(guest.inviteToken) : null;
+        return {
+          ...guest,
+          status: invite?.status || guest.status || "pending",
+          adultsCount: invite ? Number(invite.adultsCount) || 0 : Number(guest.adultsCount) || 0,
+          childrenCount: invite ? Number(invite.childrenCount) || 0 : Number(guest.childrenCount) || 0,
+          dietary: invite?.dietary || guest.dietary || "ללא הגבלה",
+          notes: invite ? (invite.notes || "") : (guest.notes || ""),
+          respondedAt: invite?.respondedAt || guest.respondedAt || null
+        };
+      });
+
+      renderSummaryCards(allGuests);
+      updateTemplatePreview();
+      renderGuestsTable();
+    }
+
+    // =========================================================================
+    // הוספת מוזמן בודד וייבוא מרובה (הפרדת PII: guests + invites)
     // =========================================================================
 
     async function createGuestRecord(fullName, phone) {
-      await addDoc(collection(db, "guests"), {
-        fullName,
-        phone,
+      const inviteToken = generateSecureToken();
+
+      // 1. מסמך הזמנה ציבורי-מוגן (ללא טלפון, עם טוקן אקראי בן 32 תווים)
+      await setDoc(doc(db, "invites", inviteToken), {
+        displayName: fullName,
         status: "pending",
         adultsCount: 0,
         childrenCount: 0,
         dietary: "ללא הגבלה",
         notes: "",
+        respondedAt: null
+      });
+
+      // 2. מסמך פרטי במאגר המנהל בלבד (מכיל מספר טלפון)
+      await addDoc(collection(db, "guests"), {
+        fullName,
+        phone,
+        inviteToken,
         invitationSent: false,
         invitedAt: null,
-        respondedAt: null,
+        lastSendError: "",
         createdAt: serverTimestamp()
       });
     }
 
     addGuestForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      hideAddFeedback();
+      addGuestFeedback.classList.add("hidden");
 
       const fullName = newGuestNameInput.value.trim();
       const phone = newGuestPhoneInput.value.trim();
 
       if (fullName.length < 2) {
-        showAddFeedback("אנא הזינו שם מלא (לפחות 2 תווים).", true);
+        showFeedback(addGuestFeedback, "אנא הזינו שם מלא (לפחות 2 תווים).", true);
         newGuestNameInput.focus();
         return;
       }
 
       if (!isValidIsraeliPhone(phone)) {
-        showAddFeedback("אנא הזינו מספר טלפון ישראלי תקין (לדוגמה: 050-1234567).", true);
+        showFeedback(addGuestFeedback, "אנא הזינו מספר טלפון ישראלי תקין (לדוגמה: 050-1234567).", true);
         newGuestPhoneInput.focus();
         return;
       }
@@ -608,7 +712,7 @@
       const normalizedNew = formatPhoneForWhatsApp(phone);
       const duplicate = allGuests.find((g) => formatPhoneForWhatsApp(g.phone) === normalizedNew);
       if (duplicate) {
-        showAddFeedback(`המספר הזה כבר קיים במאגר תחת השם "${duplicate.fullName}".`, true);
+        showFeedback(addGuestFeedback, `המספר הזה כבר קיים במאגר תחת השם "${duplicate.fullName}".`, true);
         return;
       }
 
@@ -620,10 +724,10 @@
         newGuestNameInput.value = "";
         newGuestPhoneInput.value = "";
         newGuestNameInput.focus();
-        showAddFeedback(`"${fullName}" נוסף למאגר בהצלחה!`, false);
+        showFeedback(addGuestFeedback, `"${fullName}" נוסף למאגר בהצלחה עם קישור אישי מאובטח!`, false);
       } catch (error) {
         console.error("Error adding guest:", error);
-        showAddFeedback("אירעה שגיאה בהוספת המוזמן. בדקו את כללי ה-Firestore והחיבור לאינטרנט.", true);
+        showFeedback(addGuestFeedback, "אירעה שגיאה בהוספת המוזמן. אנא נסו שוב.", true);
       } finally {
         addGuestBtn.disabled = false;
         addGuestBtn.textContent = "+ הוסף למאגר";
@@ -643,20 +747,19 @@
     });
 
     bulkImportBtn.addEventListener("click", async () => {
-      hideAddFeedback();
+      addGuestFeedback.classList.add("hidden");
       const rawText = bulkGuestsInput.value.trim();
       if (!rawText) {
-        showAddFeedback("אנא הדביקו לפחות שורה אחת של שם ומספר טלפון.", true);
+        showFeedback(addGuestFeedback, "אנא הדביקו לפחות שורה אחת של שם ומספר טלפון.", true);
         return;
       }
 
-      const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
       const toAdd = [];
       let skippedCount = 0;
 
       for (const line of lines) {
-        // מחפש מספר טלפון בשורה (תומך בפסיק, טאב, מקף או רווח)
         const phoneMatch = line.match(/(\+?972[\s\-]?\d[\d\s\-]{7,9}|0\d[\d\s\-]{7,9})/);
         if (!phoneMatch) {
           skippedCount += 1;
@@ -667,19 +770,17 @@
           .replace(phoneMatch[0], "")
           .replace(/^[\s,\-–—|;:]+|[\s,\-–—|;:]+$/g, "")
           .trim();
-
         const formatted = formatPhoneForWhatsApp(phone);
         if (name.length < 2 || !isValidIsraeliPhone(phone) || existingPhones.has(formatted)) {
           skippedCount += 1;
           continue;
         }
-
         existingPhones.add(formatted);
         toAdd.push({ name, phone });
       }
 
       if (toAdd.length === 0) {
-        showAddFeedback("לא נמצאו שורות חדשות תקינות לייבוא (בדקו שיש שם ומספר ישראלי בכל שורה).", true);
+        showFeedback(addGuestFeedback, "לא נמצאו שורות חדשות תקינות לייבוא.", true);
         return;
       }
 
@@ -691,10 +792,10 @@
         bulkGuestsInput.value = "";
         bulkImportBox.classList.add("hidden");
         const skipMsg = skippedCount > 0 ? ` (${skippedCount} שורות דולגו כי היו לא תקינות או כפולות)` : "";
-        showAddFeedback(`נוספו ${toAdd.length} מוזמנים למאגר בהצלחה!${skipMsg}`, false);
+        showFeedback(addGuestFeedback, `נוספו ${toAdd.length} מוזמנים למאגר בהצלחה!${skipMsg}`, false);
       } catch (error) {
         console.error("Bulk import error:", error);
-        showAddFeedback("אירעה שגיאה בייבוא הרשימה. אנא נסו שוב.", true);
+        showFeedback(addGuestFeedback, "אירעה שגיאה בייבוא הרשימה. אנא נסו שוב.", true);
       } finally {
         bulkImportBtn.disabled = false;
         bulkImportBtn.textContent = "ייבוא כל הרשימה למאגר";
@@ -702,7 +803,7 @@
     });
 
     // =========================================================================
-    // תבנית הודעה + שליחה רציפה לכל המאגר (Batch Sender)
+    // תבנית הודעה, שליחה אוטומטית ברקע ואשף גיבוי ידני
     // =========================================================================
 
     function initTemplate() {
@@ -712,7 +813,11 @@
     }
 
     function updateTemplatePreview() {
-      const sampleGuest = allGuests[0] || { id: "example123", fullName: "גיא כהן" };
+      const sampleGuest = allGuests[0] || {
+        id: "example",
+        inviteToken: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+        fullName: "גיא כהן"
+      };
       templatePreviewText.textContent = buildPersonalizedMessage(sampleGuest);
     }
 
@@ -729,7 +834,7 @@
       try {
         localStorage.setItem(STORAGE_KEYS.TEMPLATE, templateTextarea.value);
       } catch {
-        // התעלמות משגיאת אחסון מקומי
+        // התעלמות
       }
       updateTemplatePreview();
       refreshAllWhatsAppLinks();
@@ -803,7 +908,6 @@
       markInvitationSent(guest.id);
       batchSentCount += 1;
       batchIndex += 1;
-      // מעבר מיידי למוזמן הבא כך שכשחוזרים מוואטסאפ הוא כבר מוכן ללחיצה
       setTimeout(renderCurrentBatchStep, 150);
     });
 
@@ -816,16 +920,11 @@
       btn.addEventListener("click", closeBatchModal);
     });
 
-    // =========================================================================
-    // שליחה אוטומטית ברקע דרך השולח המקומי (Firebase sendJobs)
-    // =========================================================================
-
     function isAutoSenderOnline() {
       if (!lastSenderDoc) return false;
       const status = lastSenderDoc.status;
       const lastBeat = Number(lastSenderDoc.lastHeartbeatMs) || 0;
-      const isFresh = Date.now() - lastBeat < 45000;
-      return isFresh && (status === "ready" || status === "sending");
+      return Date.now() - lastBeat < 45000 && (status === "ready" || status === "sending");
     }
 
     function renderSenderStatus() {
@@ -919,11 +1018,10 @@
         return;
       }
 
-      // אם השולח האוטומטי במחשב לא פועל, מציעים הפעלה או שליחה ידנית כגיבוי
       if (!isAutoSenderOnline()) {
         const useManualFallback = window.confirm(
           "שולח הוואטסאפ האוטומטי לא פועל כרגע במחשב.\n\n" +
-            "• לשליחה אוטומטית בכפתור אחד ברקע: לחץ 'ביטול', הפעל את הקובץ start-sender.bat במחשב, חכה לסטטוס הירוק ולחץ שוב.\n" +
+            "• לשליחה אוטומטית בכפתור אחד ברקע: לחץ 'ביטול', הפעל את start-sender.bat במחשב, חכה לסטטוס הירוק ולחץ שוב.\n" +
             "• רוצה לשלוח עכשיו ידנית אחד-אחד דרך וואטסאפ? לחץ 'אישור'."
         );
         if (useManualFallback) {
@@ -956,7 +1054,7 @@
         });
       } catch (error) {
         console.error("Error creating sendJob:", error);
-        alert("שגיאה ביצירת משימת השליחה ב-Firestore. ודא שכללי ה-Firestore מאפשרים כתיבה לקולקציה sendJobs.");
+        alert("אירעה שגיאה ביצירת משימת השליחה.");
       }
     }
 
@@ -986,7 +1084,7 @@
     });
 
     // =========================================================================
-    // עדכון סטטיסטיקות וטבלת המוזמנים בזמן אמת
+    // עדכון סטטיסטיקות וטבלת מוזמנים בזמן אמת
     // =========================================================================
 
     function renderSummaryCards(guests) {
@@ -1050,7 +1148,7 @@
     }
 
     function getFilteredGuests() {
-      const query = searchInput.value.trim().toLowerCase();
+      const queryText = searchInput.value.trim().toLowerCase();
       const selectedStatus = statusFilter.value;
       const selectedDietary = dietaryFilter.value;
 
@@ -1069,7 +1167,7 @@
           }
         }
 
-        if (!query) return true;
+        if (!queryText) return true;
 
         const haystack = [
           guest.fullName || "",
@@ -1080,7 +1178,7 @@
           .join(" ")
           .toLowerCase();
 
-        return haystack.includes(query);
+        return haystack.includes(queryText);
       });
     }
 
@@ -1124,7 +1222,6 @@
         const status = guest.status || "pending";
         const tr = document.createElement("tr");
 
-        // עמודת שם מלא וסטטוס
         const tdName = document.createElement("td");
         tdName.dataset.label = "שם מלא וסטטוס";
         const nameWrap = document.createElement("div");
@@ -1163,7 +1260,6 @@
 
         tdName.appendChild(nameWrap);
 
-        // עמודת טלפון
         const tdPhone = document.createElement("td");
         tdPhone.dataset.label = "טלפון";
         const phoneSpan = document.createElement("span");
@@ -1171,7 +1267,6 @@
         phoneSpan.textContent = guest.phone || "-";
         tdPhone.appendChild(phoneSpan);
 
-        // עמודת מבוגרים / ילדים
         const tdCounts = document.createElement("td");
         tdCounts.dataset.label = "מבוגרים / ילדים";
         if (status === "attending") {
@@ -1190,7 +1285,6 @@
           tdCounts.appendChild(muted);
         }
 
-        // עמודת תזונה / הערות
         const tdDietary = document.createElement("td");
         tdDietary.dataset.label = "תזונה / הערות";
         if (status === "attending") {
@@ -1215,13 +1309,11 @@
           tdDietary.appendChild(muted);
         }
 
-        // עמודת פעולות
         const tdActions = document.createElement("td");
         tdActions.dataset.label = "פעולות";
         const actionsDiv = document.createElement("div");
         actionsDiv.className = "row-actions";
 
-        // כפתור שליחת וואטסאפ אישית
         const waLink = document.createElement("a");
         waLink.className = guest.invitationSent
           ? "btn btn-sm btn-whatsapp is-sent"
@@ -1240,13 +1332,12 @@
           markInvitationSent(guest.id);
         });
 
-        // כפתור העתקת קישור אישי
         const copyBtn = document.createElement("button");
         copyBtn.type = "button";
         copyBtn.className = "btn btn-sm btn-secondary";
         copyBtn.textContent = "העתק לינק";
         copyBtn.addEventListener("click", async () => {
-          const link = getPersonalInviteLink(guest.id);
+          const link = getPersonalInviteLink(guest);
           try {
             await navigator.clipboard.writeText(link);
             copyBtn.textContent = "הועתק ✓";
@@ -1258,7 +1349,6 @@
           }
         });
 
-        // כפתור מחיקה
         const deleteBtn = document.createElement("button");
         deleteBtn.type = "button";
         deleteBtn.className = "btn btn-sm btn-danger-outline";
@@ -1277,7 +1367,7 @@
 
     async function handleDeleteGuest(guest, buttonEl) {
       const confirmed = window.confirm(
-        `האם למחוק את "${guest.fullName || "מוזמן"}" מהמאגר? פעולה זו אינה ניתנת לביטול.`
+        `האם למחוק את "${guest.fullName || "מוזמן"}" מהמאגר? הקישור האישי שלו יבוטל גם כן.`
       );
       if (!confirmed) return;
 
@@ -1286,6 +1376,9 @@
 
       try {
         await deleteDoc(doc(db, "guests", guest.id));
+        if (guest.inviteToken) {
+          await deleteDoc(doc(db, "invites", guest.inviteToken)).catch(() => {});
+        }
       } catch (error) {
         console.error("Error deleting guest:", error);
         alert("אירעה שגיאה במחיקת המוזמן. אנא נסו שוב.");
@@ -1294,52 +1387,156 @@
       }
     }
 
-    function startRealtimeListener() {
-      if (unsubscribeGuests) unsubscribeGuests();
-      if (unsubscribeSenderStatus) unsubscribeSenderStatus();
-      if (unsubscribeJobs) unsubscribeJobs();
-      if (senderCheckInterval) clearInterval(senderCheckInterval);
+    // =========================================================================
+    // ניהול רשימת המנהלים המורשים (קולקציית admins ב-Firebase)
+    // =========================================================================
+
+    function renderAdminsList(admins) {
+      adminsListEl.innerHTML = "";
+      if (!admins.length) {
+        const p = document.createElement("p");
+        p.className = "field-hint";
+        p.textContent = `המנהל הראשי (${BOOTSTRAP_ADMIN_EMAIL}) תמיד מורשה.`;
+        adminsListEl.appendChild(p);
+        return;
+      }
+
+      admins.forEach((adminItem) => {
+        const row = document.createElement("div");
+        row.className = "admin-row";
+
+        const left = document.createElement("div");
+        const emailSpan = document.createElement("span");
+        emailSpan.className = "admin-row-email";
+        emailSpan.textContent = adminItem.email || adminItem.id;
+        left.appendChild(emailSpan);
+
+        if (adminItem.note) {
+          const noteSpan = document.createElement("span");
+          noteSpan.className = "admin-row-note";
+          noteSpan.textContent = `(${adminItem.note})`;
+          left.appendChild(noteSpan);
+        }
+
+        const right = document.createElement("div");
+        if (adminItem.id === BOOTSTRAP_ADMIN_EMAIL) {
+          const badge = document.createElement("span");
+          badge.className = "status-badge status-attending";
+          badge.textContent = "מנהל ראשי";
+          right.appendChild(badge);
+        } else {
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "btn btn-sm btn-danger-outline";
+          removeBtn.textContent = "הסר הרשאה";
+          removeBtn.addEventListener("click", async () => {
+            if (!window.confirm(`להסיר את הרשאת הניהול של ${adminItem.id}?`)) return;
+            try {
+              await deleteDoc(doc(db, "admins", adminItem.id));
+            } catch (err) {
+              console.error("Error removing admin:", err);
+              alert("שגיאה בהסרת המנהל.");
+            }
+          });
+          right.appendChild(removeBtn);
+        }
+
+        row.append(left, right);
+        adminsListEl.appendChild(row);
+      });
+    }
+
+    addAdminForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      adminManageFeedback.classList.add("hidden");
+
+      const email = newAdminEmailInput.value.trim().toLowerCase();
+      const note = newAdminNoteInput.value.trim();
+
+      if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+        showFeedback(adminManageFeedback, "אנא הזינו כתובת אימייל תקינה.", true);
+        return;
+      }
+
+      addAdminBtn.disabled = true;
+      try {
+        await setDoc(doc(db, "admins", email), {
+          email,
+          active: true,
+          note,
+          createdAt: serverTimestamp()
+        });
+        newAdminEmailInput.value = "";
+        newAdminNoteInput.value = "";
+        showFeedback(adminManageFeedback, `האימייל ${email} נוסף לרשימת המנהלים המורשים!`, false);
+      } catch (error) {
+        console.error("Error adding admin:", error);
+        showFeedback(adminManageFeedback, "שגיאה בהוספת מנהל מורשה.", true);
+      } finally {
+        addAdminBtn.disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // הפעלת וניתוק מאזינים בזמן אמת
+    // =========================================================================
+
+    function stopAllListeners() {
+      if (unsubscribeGuests) { unsubscribeGuests(); unsubscribeGuests = null; }
+      if (unsubscribeInvites) { unsubscribeInvites(); unsubscribeInvites = null; }
+      if (unsubscribeSenderStatus) { unsubscribeSenderStatus(); unsubscribeSenderStatus = null; }
+      if (unsubscribeJobs) { unsubscribeJobs(); unsubscribeJobs = null; }
+      if (unsubscribeAdmins) { unsubscribeAdmins(); unsubscribeAdmins = null; }
+      if (senderCheckInterval) { clearInterval(senderCheckInterval); senderCheckInterval = null; }
+    }
+
+    function startRealtimeListeners() {
+      stopAllListeners();
 
       dashboardAlert.classList.add("hidden");
       connectionStatus.innerHTML =
-        '<span class="live-dot" aria-hidden="true"></span><span>מתחבר בזמן אמת...</span>';
+        '<span class="live-dot" aria-hidden="true"></span><span>מתחבר מאובטח בזמן אמת...</span>';
 
       unsubscribeGuests = onSnapshot(
         collection(db, "guests"),
         (snapshot) => {
-          const guests = [];
+          const list = [];
           snapshot.forEach((docSnap) => {
-            guests.push({
-              id: docSnap.id,
-              ...docSnap.data()
-            });
+            list.push({ id: docSnap.id, ...docSnap.data() });
           });
-
-          // מיון מהחדש לישן בצד הלקוח
-          guests.sort((a, b) => {
-            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
-            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
-            return timeB - timeA;
+          list.sort((a, b) => {
+            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            return tB - tA;
           });
-
-          allGuests = guests;
+          rawGuests = list;
           connectionStatus.innerHTML =
-            '<span class="live-dot" aria-hidden="true"></span><span>מחובר ומתעדכן בזמן אמת</span>';
-
-          renderSummaryCards(allGuests);
-          updateTemplatePreview();
-          renderGuestsTable();
+            '<span class="live-dot" aria-hidden="true"></span><span>מחובר מאובטח ומתעדכן בזמן אמת</span>';
+          rebuildMergedGuests();
         },
         (error) => {
-          console.error("Firestore onSnapshot error:", error);
-          connectionStatus.textContent = "שגיאת חיבור למסד הנתונים";
-          dashboardAlert.textContent =
-            "לא ניתן לטעון את מאגר המוזמנים מ-Firestore. אנא בדקו את כללי האבטחה (Firestore Rules) לקולקציה guests.";
+          console.error("Guests listener error:", error);
+          connectionStatus.textContent = "שגיאת הרשאה או חיבור";
+          dashboardAlert.textContent = "לא ניתן לטעון את מאגר המוזמנים. ודא שהחשבון שלך מורשה ב-Firebase.";
           dashboardAlert.classList.remove("hidden");
         }
       );
 
-      // האזנה לסטטוס השולח האוטומטי במחשב
+      unsubscribeInvites = onSnapshot(
+        collection(db, "invites"),
+        (snapshot) => {
+          const nextMap = new Map();
+          snapshot.forEach((docSnap) => {
+            nextMap.set(docSnap.id, docSnap.data());
+          });
+          invitesByToken = nextMap;
+          rebuildMergedGuests();
+        },
+        (error) => {
+          console.error("Invites listener error:", error);
+        }
+      );
+
       unsubscribeSenderStatus = onSnapshot(
         doc(db, "system", "whatsappSender"),
         (snap) => {
@@ -1354,7 +1551,6 @@
 
       senderCheckInterval = setInterval(renderSenderStatus, 10000);
 
-      // האזנה להתקדמות משימת השליחה האוטומטית האחרונה
       unsubscribeJobs = onSnapshot(
         collection(db, "sendJobs"),
         (snapshot) => {
@@ -1374,11 +1570,7 @@
           const latest = jobs[0];
           const isRecentCompleted =
             latest.updatedAt?.toMillis && Date.now() - latest.updatedAt.toMillis() < 10 * 60 * 1000;
-          if (
-            latest.status === "queued" ||
-            latest.status === "running" ||
-            isRecentCompleted
-          ) {
+          if (latest.status === "queued" || latest.status === "running" || isRecentCompleted) {
             renderActiveJob(latest);
           } else {
             renderActiveJob(null);
@@ -1388,76 +1580,107 @@
           console.error("sendJobs listener error:", error);
         }
       );
+
+      unsubscribeAdmins = onSnapshot(
+        collection(db, "admins"),
+        (snapshot) => {
+          const admins = [];
+          snapshot.forEach((docSnap) => {
+            admins.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          admins.sort((a, b) => (a.id === BOOTSTRAP_ADMIN_EMAIL ? -1 : a.id.localeCompare(b.id)));
+          renderAdminsList(admins);
+        },
+        (error) => {
+          console.error("admins listener error:", error);
+        }
+      );
     }
 
-    // חיפוש וסינון
     searchInput.addEventListener("input", renderGuestsTable);
     statusFilter.addEventListener("change", renderGuestsTable);
     dietaryFilter.addEventListener("change", renderGuestsTable);
 
     // =========================================================================
-    // נעילה ופתיחה בסיסמה
+    // אימות Google + בדיקת הרשאה מול רשימת המנהלים ב-Firebase
     // =========================================================================
 
-    function unlockDashboard() {
-      lockOverlay.classList.add("hidden");
-      adminDashboard.classList.remove("hidden");
-      passcodeInput.value = "";
-      passcodeError.classList.remove("visible");
-      passcodeInput.classList.remove("is-invalid");
-      sessionStorage.setItem(STORAGE_KEYS.UNLOCKED, "true");
-      initTemplate();
-      startRealtimeListener();
-    }
-
-    function lockDashboard() {
-      if (unsubscribeGuests) {
-        unsubscribeGuests();
-        unsubscribeGuests = null;
-      }
-      if (unsubscribeSenderStatus) {
-        unsubscribeSenderStatus();
-        unsubscribeSenderStatus = null;
-      }
-      if (unsubscribeJobs) {
-        unsubscribeJobs();
-        unsubscribeJobs = null;
-      }
-      if (senderCheckInterval) {
-        clearInterval(senderCheckInterval);
-        senderCheckInterval = null;
-      }
-      sessionStorage.removeItem(STORAGE_KEYS.UNLOCKED);
+    function showAuthView(viewName) {
+      authOverlay.classList.remove("hidden");
       adminDashboard.classList.add("hidden");
-      lockOverlay.classList.remove("hidden");
-      passcodeInput.value = "";
-      passcodeInput.focus();
+      authCheckingView.classList.toggle("hidden", viewName !== "checking");
+      authSigninView.classList.toggle("hidden", viewName !== "signin");
+      authDeniedView.classList.toggle("hidden", viewName !== "denied");
     }
 
-    passcodeForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (passcodeInput.value.trim() === ADMIN_PASSCODE) {
-        unlockDashboard();
-      } else {
-        passcodeInput.classList.add("is-invalid");
-        passcodeError.textContent = "סיסמה שגויה, אנא נסו שוב.";
-        passcodeError.classList.add("visible");
-        passcodeInput.select();
+    async function verifyUserIsAuthorizedAdmin(user) {
+      if (!user || user.isAnonymous || !user.email || !user.emailVerified) {
+        return false;
+      }
+      const normalizedEmail = user.email.toLowerCase();
+      if (normalizedEmail === BOOTSTRAP_ADMIN_EMAIL) {
+        return true;
+      }
+      try {
+        const snap = await getDoc(doc(db, "admins", normalizedEmail));
+        return snap.exists() && snap.data().active === true;
+      } catch {
+        return false;
+      }
+    }
+
+    googleSigninBtn.addEventListener("click", async () => {
+      authErrorAlert.classList.add("hidden");
+      googleSigninBtn.disabled = true;
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (error) {
+        console.error("Google Sign-In error:", error);
+        if (error.code !== "auth/popup-closed-by-user") {
+          authErrorAlert.textContent = "לא ניתן היה להשלים את ההתחברות עם Google. אנא נסו שוב.";
+          authErrorAlert.classList.remove("hidden");
+        }
+      } finally {
+        googleSigninBtn.disabled = false;
       }
     });
 
-    passcodeInput.addEventListener("input", () => {
-      passcodeInput.classList.remove("is-invalid");
-      passcodeError.classList.remove("visible");
-    });
-
-    lockBtn.addEventListener("click", lockDashboard);
-
-    if (sessionStorage.getItem(STORAGE_KEYS.UNLOCKED) === "true") {
-      unlockDashboard();
-    } else {
-      passcodeInput.focus();
+    async function handleSignOut() {
+      stopAllListeners();
+      try {
+        await signOut(auth);
+      } catch (error) {
+        console.error("Sign out error:", error);
+      }
     }
+
+    signoutBtn.addEventListener("click", handleSignOut);
+    authSwitchAccountBtn.addEventListener("click", handleSignOut);
+
+    onAuthStateChanged(auth, async (user) => {
+      stopAllListeners();
+
+      if (!user || user.isAnonymous) {
+        showAuthView("signin");
+        return;
+      }
+
+      showAuthView("checking");
+      const authorized = await verifyUserIsAuthorizedAdmin(user);
+
+      if (!authorized) {
+        authDeniedText.textContent = `החשבון ${user.email || ""} אינו מורשה לנהל את החתונה.`;
+        showAuthView("denied");
+        return;
+      }
+
+      // משתמש מורשה! חושפים את הלוח ומפעילים האזנה בזמן אמת
+      adminUserEmailEl.textContent = user.email;
+      authOverlay.classList.add("hidden");
+      adminDashboard.classList.remove("hidden");
+      initTemplate();
+      startRealtimeListeners();
+    });
   </script>
 </body>
 </html>

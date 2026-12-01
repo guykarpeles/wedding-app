@@ -252,6 +252,10 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
+      getAuth,
+      signInAnonymously
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
       getFirestore,
       doc,
       getDoc,
@@ -269,8 +273,9 @@
       appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
     };
 
-    // Initialize Firebase & Firestore
+    // Initialize Firebase, Auth & Firestore
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
 
     // DOM Elements
@@ -422,16 +427,17 @@
 
     function showConfirmation(status, adults, children, dietary, notes) {
       const isAttending = status === "attending";
+      const guestName = currentGuest.displayName || "אורח יקר";
 
       confirmationIcon.classList.toggle("declined", !isAttending);
       confirmationTitle.textContent = isAttending
-        ? `איזה כיף ${currentGuest.fullName}! אישור ההגעה נקלט`
-        : `תודה שעדכנת, ${currentGuest.fullName}`;
+        ? `איזה כיף ${guestName}! אישור ההגעה נקלט`
+        : `תודה שעדכנת, ${guestName}`;
       confirmationMessage.textContent = isAttending
         ? "אנחנו ממש מתרגשים ושמחים שתחגגו איתנו! מחכים לראות אתכם באירוע."
         : "מצטערים שלא תוכלו להגיע, אבל ממש מעריכים שעדכנתם אותנו מראש. תמיד אפשר לעדכן אם משהו ישתנה.";
 
-      summaryName.textContent = currentGuest.fullName;
+      summaryName.textContent = guestName;
       summaryStatus.textContent = isAttending ? "מגיע/ה בשמחה" : "לא מגיע/ה";
 
       if (isAttending) {
@@ -477,7 +483,7 @@
       setLoadingState(true);
 
       try {
-        await updateDoc(doc(db, "guests", currentGuestId), {
+        await updateDoc(doc(db, "invites", currentGuestId), {
           status: selectedAttendance,
           adultsCount: finalAdults,
           childrenCount: finalChildren,
@@ -506,20 +512,25 @@
       }
     });
 
-    // טעינת פרטי האורח לפי הקישור האישי ?g=ID
+    // טעינת ההזמנה האישית לפי הטוקן המאובטח ?g=TOKEN (ללא חשיפת מספרי טלפון)
     async function loadGuestFromUrl() {
       const params = new URLSearchParams(window.location.search);
-      const guestId = (params.get("g") || "").trim();
+      const inviteToken = (params.get("g") || "").trim();
 
-      if (!guestId) {
+      if (!inviteToken || inviteToken.length < 16) {
         loadingState.classList.add("hidden");
         invalidLinkState.classList.remove("hidden");
         return;
       }
 
       try {
-        const guestRef = doc(db, "guests", guestId);
-        const snap = await getDoc(guestRef);
+        // אימות אנונימי שקוף כדי שכל בקשה ל-Firestore תהיה מאומתת
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+
+        const inviteRef = doc(db, "invites", inviteToken);
+        const snap = await getDoc(inviteRef);
 
         if (!snap.exists()) {
           loadingState.classList.add("hidden");
@@ -532,7 +543,7 @@
         currentGuestId = snap.id;
         currentGuest = snap.data();
 
-        guestGreetingName.textContent = `היי ${currentGuest.fullName || "אורח יקר"}!`;
+        guestGreetingName.textContent = `היי ${currentGuest.displayName || "אורח יקר"}!`;
 
         // אם האורח כבר ענה בעבר, נמלא מראש את הבחירות שלו כדי שיוכל לעדכן בקלות
         if (currentGuest.status === "attending" || currentGuest.status === "declined") {

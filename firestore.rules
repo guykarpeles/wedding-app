@@ -1,0 +1,312 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: admins
+// Document ID: lowercase admin email (e.g., "guy.karpeles@gmail.com")
+// Fields:
+//   - email: string (required, valid email matching document ID)
+//   - active: bool (required, must be true for admin privileges)
+//   - note: string (optional, max 100 chars)
+//   - createdAt: timestamp | null (optional)
+//
+// Collection: guests (PRIVATE PII - Admin & least-privilege Sender Bot only)
+// Document ID: auto-generated Firestore ID
+// Fields:
+//   - fullName: string (required, 1..100 chars)
+//   - phone: string (required, 7..25 chars)
+//   - inviteToken: string (required, 16..64 chars, links to invites/{inviteToken})
+//   - invitationSent: bool (required)
+//   - invitedAt: timestamp | null (optional)
+//   - lastSendError: string (optional, max 300 chars)
+//   - createdAt: timestamp | null (immutable after create)
+//   - [legacy fields allowed for migration compatibility: status, adultsCount, childrenCount, dietary, notes, respondedAt]
+//
+// Collection: invites (NON-PII Personal RSVP - NO phone numbers)
+// Document ID: 32-char cryptographic inviteToken
+// Fields:
+//   - displayName: string (required, 1..100 chars, immutable for guests)
+//   - status: string (required: 'pending' | 'attending' | 'declined')
+//   - adultsCount: int (required, 0..10; >=1 when attending; 0 when declined)
+//   - childrenCount: int (required, 0..10; 0 when declined)
+//   - dietary: string (required: 'ללא הגבלה' | 'צמחוני' | 'טבעוני' | 'ללא גלוטן' | 'אחר')
+//   - notes: string (required, 0..200 chars; empty when declined)
+//   - respondedAt: timestamp | null (required on guest RSVP update)
+//
+// Collection: sendJobs (Admin creates/cancels; Sender Bot updates progress only)
+// Document ID: auto-generated Firestore ID
+// Fields:
+//   - mode: string ('unsent' | 'pending')
+//   - template: string (1..2000 chars, immutable)
+//   - baseUrl: string (https:// or http://localhost, immutable)
+//   - guestIds: list<string> (1..500 items, immutable)
+//   - status: string ('queued' | 'running' | 'completed' | 'cancelled' | 'failed')
+//   - total, sent, failed: int (0..500)
+//   - currentGuestName: string (0..120 chars)
+//   - errors: list<map> (0..500 items)
+//   - createdAt, startedAt, completedAt, updatedAt: timestamp | null
+//
+// Collection: system
+// Document ID: "whatsappSender" (Admin & Sender Bot only - hides QR from public)
+// Fields:
+//   - status: string ('starting' | 'qr' | 'ready' | 'sending' | 'offline')
+//   - connectedPhone: string (optional, max 30 chars)
+//   - qrDataUrl: string (optional, max 20000 chars)
+//   - activeJobId: string | null (optional, max 120 chars)
+//   - lastError: string (optional, max 300 chars)
+//   - lastHeartbeatMs: int | number (optional)
+//   - updatedAt: timestamp | null (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmailUser() {
+      return isAuthenticated() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedEmailUser() &&
+        request.auth.token.email.lower() == 'guy.karpeles@gmail.com';
+    }
+
+    function isListedAdmin() {
+      return isVerifiedEmailUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())).data.active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || isListedAdmin();
+    }
+
+    // Dedicated least-privilege local WhatsApp sender bot account
+    function isSenderBot() {
+      return isAuthenticated() &&
+        request.auth.uid == 'CdyHYNZyC2MLjtRzg7LmnZgS0FJ3';
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 254 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidBaseUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 200 &&
+        (url.matches('^https://.*') || url.matches('^http://localhost(:[0-9]+)?$'));
+    }
+
+    function isValidStatus(status) {
+      return status in ['pending', 'attending', 'declined'];
+    }
+
+    function isValidDietary(dietary) {
+      return dietary in ['ללא הגבלה', 'צמחוני', 'טבעוני', 'ללא גלוטן', 'אחר'];
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators (used on BOTH create and update)
+    // ===============================================================
+
+    function isValidAdminDoc(data, docId) {
+      return hasOnlyAllowedFields(['email', 'active', 'note', 'createdAt']) &&
+        data.email is string &&
+        data.email.lower() == docId &&
+        isValidEmail(data.email) &&
+        data.active is bool &&
+        isOptionalString(data, 'note', 100) &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidGuestDoc(data) {
+      return hasOnlyAllowedFields([
+          'fullName', 'phone', 'inviteToken', 'invitationSent', 'invitedAt',
+          'lastSendError', 'createdAt',
+          'status', 'adultsCount', 'childrenCount', 'dietary', 'notes', 'respondedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+        data.inviteToken is string && data.inviteToken.size() >= 16 && data.inviteToken.size() <= 64 &&
+        data.invitationSent is bool &&
+        isOptionalTimestamp(data, 'invitedAt') &&
+        isOptionalString(data, 'lastSendError', 300) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        (!('status' in data) || isValidStatus(data.status)) &&
+        (!('adultsCount' in data) || (data.adultsCount is int && data.adultsCount >= 0 && data.adultsCount <= 10)) &&
+        (!('childrenCount' in data) || (data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 10)) &&
+        (!('dietary' in data) || isValidDietary(data.dietary)) &&
+        isOptionalString(data, 'notes', 200) &&
+        isOptionalTimestamp(data, 'respondedAt');
+    }
+
+    function isValidBotGuestUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invitationSent', 'invitedAt', 'lastSendError']) &&
+        isValidGuestDoc(request.resource.data);
+    }
+
+    function isValidInviteDoc(data) {
+      return hasOnlyAllowedFields([
+          'displayName', 'status', 'adultsCount', 'childrenCount',
+          'dietary', 'notes', 'respondedAt'
+        ]) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidStatus(data.status) &&
+        data.adultsCount is int && data.adultsCount >= 0 && data.adultsCount <= 10 &&
+        data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 10 &&
+        isValidDietary(data.dietary) &&
+        data.notes is string && data.notes.size() <= 200 &&
+        (data.respondedAt == null || data.respondedAt is timestamp) &&
+        (data.status != 'attending' || data.adultsCount >= 1) &&
+        (data.status != 'declined' || (data.adultsCount == 0 && data.childrenCount == 0 && data.notes == ''));
+    }
+
+    function isValidGuestRsvpUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adultsCount', 'childrenCount', 'dietary', 'notes', 'respondedAt'
+        ]) &&
+        request.resource.data.displayName == resource.data.displayName &&
+        request.resource.data.status in ['attending', 'declined'] &&
+        request.resource.data.respondedAt is timestamp &&
+        isValidInviteDoc(request.resource.data);
+    }
+
+    function isValidSendJobDoc(data) {
+      return hasOnlyAllowedFields([
+          'mode', 'template', 'baseUrl', 'guestIds', 'status',
+          'total', 'sent', 'failed', 'currentGuestName', 'errors',
+          'createdAt', 'startedAt', 'completedAt', 'updatedAt'
+        ]) &&
+        data.mode in ['unsent', 'pending'] &&
+        data.template is string && data.template.size() >= 1 && data.template.size() <= 2000 &&
+        isValidBaseUrl(data.baseUrl) &&
+        data.guestIds is list && data.guestIds.size() >= 1 && data.guestIds.size() <= 500 &&
+        data.status in ['queued', 'running', 'completed', 'cancelled', 'failed'] &&
+        data.total is int && data.total >= 0 && data.total <= 500 &&
+        data.sent is int && data.sent >= 0 && data.sent <= 500 &&
+        data.failed is int && data.failed >= 0 && data.failed <= 500 &&
+        data.currentGuestName is string && data.currentGuestName.size() <= 120 &&
+        data.errors is list && data.errors.size() <= 500 &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'startedAt') &&
+        isOptionalTimestamp(data, 'completedAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidSenderStatusDoc(data) {
+      return hasOnlyAllowedFields([
+          'status', 'connectedPhone', 'qrDataUrl', 'activeJobId',
+          'lastError', 'lastHeartbeatMs', 'updatedAt'
+        ]) &&
+        data.status in ['starting', 'qr', 'ready', 'sending', 'offline'] &&
+        isOptionalString(data, 'connectedPhone', 30) &&
+        isOptionalString(data, 'qrDataUrl', 20000) &&
+        (!('activeJobId' in data) || data.activeJobId == null || (data.activeJobId is string && data.activeJobId.size() <= 120)) &&
+        isOptionalString(data, 'lastError', 300) &&
+        (!('lastHeartbeatMs' in data) || data.lastHeartbeatMs is number) &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Authorized Admin Emails Allowlist (manageable in Firebase Console or Admin Dashboard)
+    match /admins/{adminEmail} {
+      allow get: if isAdmin() || (isVerifiedEmailUser() && request.auth.token.email.lower() == adminEmail);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidAdminDoc(request.resource.data, adminEmail);
+      allow delete: if isAdmin() && adminEmail != 'guy.karpeles@gmail.com';
+    }
+
+    // Private Guest List (PII: Phone numbers) - STRICTLY Admin & Least-Privilege Bot ONLY
+    match /guests/{guestId} {
+      allow read: if isAdmin() || isSenderBot();
+      allow create: if isAdmin() && isValidGuestDoc(request.resource.data);
+      allow update: if (
+          isAdmin() &&
+          isValidGuestDoc(request.resource.data) &&
+          (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        ) || (
+          isSenderBot() && isValidBotGuestUpdate()
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Personal Guest Invites (NO phone numbers; 32-char cryptographic token)
+    match /invites/{inviteToken} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || (isAuthenticated() && inviteToken.size() >= 16);
+      allow create: if isAdmin() &&
+        inviteToken.size() >= 16 && inviteToken.size() <= 64 &&
+        isValidInviteDoc(request.resource.data);
+      allow update: if (isAdmin() && isValidInviteDoc(request.resource.data)) ||
+        (isAuthenticated() && inviteToken.size() >= 16 && isValidGuestRsvpUpdate());
+      allow delete: if isAdmin();
+    }
+
+    // WhatsApp Automatic Send Jobs Queue
+    match /sendJobs/{jobId} {
+      allow read: if isAdmin() || isSenderBot();
+      allow create: if isAdmin() &&
+        request.resource.data.status == 'queued' &&
+        isValidSendJobDoc(request.resource.data);
+      allow update: if (
+          isAdmin() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status == 'cancelled' &&
+          isValidSendJobDoc(request.resource.data)
+        ) || (
+          isSenderBot() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'total', 'sent', 'failed', 'currentGuestName',
+            'errors', 'startedAt', 'completedAt', 'updatedAt'
+          ]) &&
+          isValidSendJobDoc(request.resource.data)
+        );
+      allow delete: if isAdmin();
+    }
+
+    // WhatsApp Sender Live Status & QR Code (PRIVATE - NEVER public!)
+    match /system/{docId} {
+      allow read: if isAdmin() || isSenderBot();
+      allow create, update: if (isAdmin() || isSenderBot()) &&
+        docId == 'whatsappSender' &&
+        isValidSenderStatusDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Default Deny Everything Else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

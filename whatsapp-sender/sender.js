@@ -1,8 +1,10 @@
 import fs from "node:fs";
+import path from "node:path";
 import pkg from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
 import { initializeApp } from "firebase/app";
+import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import {
   getFirestore,
   collection,
@@ -17,6 +19,23 @@ import {
 } from "firebase/firestore";
 
 const { Client, LocalAuth } = pkg;
+
+// טעינת פרטי ההתחברות המאובטחים של הבוט מקובץ .env מקומי (לא נשמר ב-Git)
+function loadLocalEnv() {
+  const envPath = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim();
+    if (!process.env[key]) process.env[key] = val;
+  }
+}
+loadLocalEnv();
 
 // ============================================================================
 // הגדרות השולח האוטומטי
@@ -40,8 +59,19 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 const db = getFirestore(app);
 const senderStatusRef = doc(db, "system", "whatsappSender");
+
+async function authenticateBot() {
+  const email = process.env.SENDER_BOT_EMAIL;
+  const password = process.env.SENDER_BOT_PASSWORD;
+  if (!email || !password) {
+    throw new Error("חסר קובץ .env עם SENDER_BOT_EMAIL ו-SENDER_BOT_PASSWORD בתיקיית whatsapp-sender");
+  }
+  await signInWithEmailAndPassword(auth, email, password);
+  console.log("✓ אומת בהצלחה מול Firebase Auth (מצב מאובטח)");
+}
 
 // ============================================================================
 // פונקציות עזר
@@ -309,7 +339,8 @@ async function processSendJob(job) {
             console.warn(`  ✗ [${i + 1}/${guestIds.length}] ${guestName} (${guest.phone}) — ${reason}`);
             await updateDoc(guestRef, { lastSendError: reason });
           } else {
-            const personalLink = `${baseUrl}/?g=${encodeURIComponent(guestId)}`;
+            const inviteToken = guest.inviteToken || guestId;
+            const personalLink = `${baseUrl}/?g=${encodeURIComponent(inviteToken)}`;
             const message = template
               .replaceAll("{name}", guestName)
               .replaceAll("{link}", personalLink);
@@ -392,5 +423,13 @@ async function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-publishSenderStatus("starting");
-client.initialize();
+(async () => {
+  try {
+    await authenticateBot();
+    await publishSenderStatus("starting");
+    client.initialize();
+  } catch (err) {
+    console.error("✗ שגיאת התחברות מאובטחת ל-Firebase:", err.message);
+    process.exit(1);
+  }
+})();
