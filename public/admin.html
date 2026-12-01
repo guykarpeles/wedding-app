@@ -270,20 +270,46 @@
         <span id="template-preview-text"></span>
       </div>
 
+      <!-- סטטוס השולח האוטומטי במחשב -->
+      <div class="sender-status-row">
+        <div class="sender-status-pill">
+          <span id="sender-dot" class="sender-dot offline" aria-hidden="true"></span>
+          <span id="sender-status-text">בודק חיבור לשולח הוואטסאפ האוטומטי...</span>
+        </div>
+        <span id="sender-status-hint" class="sender-hint">
+          להפעלת שליחה אוטומטית ברקע: לחץ פעמיים על <span class="code-chip">start-sender.bat</span> במחשב
+        </span>
+      </div>
+
       <!-- פס שליחה לכל המאגר בלחיצה אחת -->
       <div class="broadcast-bar">
         <div class="broadcast-bar-text">
-          <h3>שליחת ההזמנה לכל המאגר</h3>
-          <p>לוחצים פעם אחת — והמערכת תעביר אותך אוטומטית ממוזמן למוזמן בוואטסאפ עם ההודעה והלינק האישי שלו.</p>
+          <h3>שליחה אוטומטית לכל המאגר בכפתור אחד</h3>
+          <p>לוחצים פעם אחת — והמערכת שולחת אוטומטית ברקע את ההודעה והלינק האישי לכל המוזמנים בלי לפתוח וואטסאפ לכל אדם.</p>
         </div>
         <div class="broadcast-bar-actions">
           <button type="button" id="send-all-unsent-btn" class="btn btn-whatsapp">
-            שלח לכל מי שטרם קיבל (0)
+            שלח אוטומטית לכל מי שטרם קיבל (0)
           </button>
           <button type="button" id="send-all-pending-btn" class="btn btn-secondary">
-            שלח תזכורת למי שטרם ענה (0)
+            שלח תזכורת אוטומטית למי שטרם ענה (0)
           </button>
         </div>
+      </div>
+
+      <!-- מד התקדמות חי בזמן שליחה אוטומטית -->
+      <div id="auto-send-progress" class="auto-send-progress hidden" aria-live="polite">
+        <div class="auto-send-progress-top">
+          <span id="auto-send-title" class="auto-send-progress-title">שולח הודעות אוטומטית...</span>
+          <button type="button" id="cancel-auto-send-btn" class="btn btn-sm btn-danger-outline">
+            עצור שליחה
+          </button>
+        </div>
+        <div class="batch-progress-bar">
+          <div id="auto-send-bar-fill" class="batch-progress-fill" style="width: 0%;"></div>
+        </div>
+        <div id="auto-send-stats" class="auto-send-stats"></div>
+        <div id="auto-send-errors" class="auto-send-errors hidden"></div>
       </div>
     </section>
 
@@ -421,6 +447,17 @@
     const sendAllUnsentBtn = document.getElementById("send-all-unsent-btn");
     const sendAllPendingBtn = document.getElementById("send-all-pending-btn");
 
+    // Auto-Sender Status & Progress Elements
+    const senderDot = document.getElementById("sender-dot");
+    const senderStatusText = document.getElementById("sender-status-text");
+    const senderStatusHint = document.getElementById("sender-status-hint");
+    const autoSendProgressBox = document.getElementById("auto-send-progress");
+    const autoSendTitle = document.getElementById("auto-send-title");
+    const cancelAutoSendBtn = document.getElementById("cancel-auto-send-btn");
+    const autoSendBarFill = document.getElementById("auto-send-bar-fill");
+    const autoSendStats = document.getElementById("auto-send-stats");
+    const autoSendErrors = document.getElementById("auto-send-errors");
+
     // Batch Modal Elements
     const batchModal = document.getElementById("batch-modal");
     const batchCloseBtn = document.getElementById("batch-close-btn");
@@ -449,6 +486,11 @@
     // App State
     let allGuests = [];
     let unsubscribeGuests = null;
+    let unsubscribeSenderStatus = null;
+    let unsubscribeJobs = null;
+    let senderCheckInterval = null;
+    let lastSenderDoc = null;
+    let activeJob = null;
     let batchQueue = [];
     let batchIndex = 0;
     let batchSentCount = 0;
@@ -765,14 +807,167 @@
       btn.addEventListener("click", closeBatchModal);
     });
 
+    // =========================================================================
+    // שליחה אוטומטית ברקע דרך השולח המקומי (Firebase sendJobs)
+    // =========================================================================
+
+    function isAutoSenderOnline() {
+      if (!lastSenderDoc) return false;
+      const status = lastSenderDoc.status;
+      const lastBeat = Number(lastSenderDoc.lastHeartbeatMs) || 0;
+      const isFresh = Date.now() - lastBeat < 45000;
+      return isFresh && (status === "ready" || status === "sending");
+    }
+
+    function renderSenderStatus() {
+      const status = lastSenderDoc?.status || "offline";
+      const lastBeat = Number(lastSenderDoc?.lastHeartbeatMs) || 0;
+      const isFresh = Date.now() - lastBeat < 45000;
+
+      if (isFresh && (status === "ready" || status === "sending")) {
+        senderDot.className = "sender-dot online";
+        const phoneLabel = lastSenderDoc.connectedPhone ? ` (${lastSenderDoc.connectedPhone})` : "";
+        senderStatusText.textContent =
+          status === "sending"
+            ? `שולח הוואטסאפ האוטומטי פעיל ושולח עכשיו${phoneLabel}`
+            : `שולח הוואטסאפ האוטומטי מחובר ומוכן${phoneLabel}`;
+        senderStatusHint.textContent = "לחיצה אחת על הכפתור תשלח לכולם אוטומטית ברקע!";
+      } else if (isFresh && status === "qr") {
+        senderDot.className = "sender-dot qr";
+        senderStatusText.textContent = "ממתין לסריקת קוד QR בחלון השולח במחשב";
+        senderStatusHint.textContent = "סרוק את ה-QR מהוואטסאפ בטלפון כדי לחבר את השליחה האוטומטית";
+      } else {
+        senderDot.className = "sender-dot offline";
+        senderStatusText.textContent = "שולח הוואטסאפ האוטומטי כבוי כרגע במחשב";
+        senderStatusHint.innerHTML =
+          'להפעלת שליחה אוטומטית בכפתור אחד: לחץ פעמיים על <span class="code-chip">start-sender.bat</span> במחשב';
+      }
+    }
+
+    function renderActiveJob(job) {
+      activeJob = job;
+
+      if (!job) {
+        autoSendProgressBox.classList.add("hidden");
+        return;
+      }
+
+      const total = Number(job.total) || 0;
+      const sent = Number(job.sent) || 0;
+      const failed = Number(job.failed) || 0;
+      const processed = sent + failed;
+      const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+      const isRunning = job.status === "queued" || job.status === "running";
+
+      autoSendProgressBox.classList.remove("hidden");
+      autoSendBarFill.style.width = `${pct}%`;
+      cancelAutoSendBtn.classList.toggle("hidden", !isRunning);
+
+      if (job.status === "queued") {
+        autoSendTitle.textContent = `ממתין לתחילת שליחה אוטומטית (${total} מוזמנים)...`;
+      } else if (job.status === "running") {
+        const who = job.currentGuestName ? ` — כרגע שולח אל: ${job.currentGuestName}` : "";
+        autoSendTitle.textContent = `שולח הודעות אוטומטית (${processed}/${total})${who}`;
+      } else if (job.status === "completed") {
+        autoSendTitle.textContent = `השליחה האוטומטית הסתיימה! (${sent} נשלחו בהצלחה)`;
+      } else if (job.status === "cancelled") {
+        autoSendTitle.textContent = `השליחה נעצרה (${sent} נשלחו לפני העצירה)`;
+      } else {
+        autoSendTitle.textContent = "השליחה הופסקה עקב שגיאה";
+      }
+
+      autoSendStats.textContent = `נשלחו בהצלחה: ${sent}  |  נכשלו: ${failed}  |  סה״כ בסבב: ${total}`;
+
+      const jobErrors = Array.isArray(job.errors) ? job.errors : [];
+      if (jobErrors.length > 0) {
+        autoSendErrors.innerHTML = "";
+        const heading = document.createElement("strong");
+        heading.textContent = `מספרים שלא ניתן היה לשלוח אליהם (${jobErrors.length}):`;
+        const ul = document.createElement("ul");
+        jobErrors.forEach((errItem) => {
+          const li = document.createElement("li");
+          li.textContent = `${errItem.name || "מוזמן"} (${errItem.phone || "-"}): ${errItem.reason || "שגיאה"}`;
+          ul.appendChild(li);
+        });
+        autoSendErrors.append(heading, ul);
+        autoSendErrors.classList.remove("hidden");
+      } else {
+        autoSendErrors.classList.add("hidden");
+      }
+    }
+
+    async function startAutoSendJob(targetGuests, mode) {
+      if (!targetGuests.length) return;
+
+      if (activeJob && (activeJob.status === "queued" || activeJob.status === "running")) {
+        alert("כבר יש משימת שליחה אוטומטית פעילה כרגע. המתן לסיומה או לחץ על 'עצור שליחה'.");
+        return;
+      }
+
+      // אם השולח האוטומטי במחשב לא פועל, מציעים הפעלה או שליחה ידנית כגיבוי
+      if (!isAutoSenderOnline()) {
+        const useManualFallback = window.confirm(
+          "שולח הוואטסאפ האוטומטי לא פועל כרגע במחשב.\n\n" +
+            "• לשליחה אוטומטית בכפתור אחד ברקע: לחץ 'ביטול', הפעל את הקובץ start-sender.bat במחשב, חכה לסטטוס הירוק ולחץ שוב.\n" +
+            "• רוצה לשלוח עכשיו ידנית אחד-אחד דרך וואטסאפ? לחץ 'אישור'."
+        );
+        if (useManualFallback) {
+          openBatchModal(targetGuests);
+        }
+        return;
+      }
+
+      const modeText = mode === "pending" ? "תזכורת" : "הזמנה אישית";
+      const confirmed = window.confirm(
+        `לשלוח עכשיו אוטומטית בוואטסאפ ${modeText} ל-${targetGuests.length} מוזמנים?\n` +
+          "ההודעות יישלחו ברקע אחת אחרי השנייה עם השם והלינק האישי של כל מוזמן."
+      );
+      if (!confirmed) return;
+
+      try {
+        await addDoc(collection(db, "sendJobs"), {
+          mode,
+          template: templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE,
+          baseUrl: getSiteBaseUrl(),
+          guestIds: targetGuests.map((g) => g.id),
+          status: "queued",
+          total: targetGuests.length,
+          sent: 0,
+          failed: 0,
+          currentGuestName: "",
+          errors: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        console.error("Error creating sendJob:", error);
+        alert("שגיאה ביצירת משימת השליחה ב-Firestore. ודא שכללי ה-Firestore מאפשרים כתיבה לקולקציה sendJobs.");
+      }
+    }
+
+    cancelAutoSendBtn.addEventListener("click", async () => {
+      if (!activeJob?.id) return;
+      cancelAutoSendBtn.disabled = true;
+      try {
+        await updateDoc(doc(db, "sendJobs", activeJob.id), {
+          status: "cancelled",
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        console.error("Error cancelling job:", error);
+      } finally {
+        cancelAutoSendBtn.disabled = false;
+      }
+    });
+
     sendAllUnsentBtn.addEventListener("click", () => {
       const unsent = allGuests.filter((g) => !g.invitationSent);
-      openBatchModal(unsent);
+      startAutoSendJob(unsent, "unsent");
     });
 
     sendAllPendingBtn.addEventListener("click", () => {
       const pending = allGuests.filter((g) => (g.status || "pending") === "pending");
-      openBatchModal(pending);
+      startAutoSendJob(pending, "pending");
     });
 
     // =========================================================================
@@ -821,10 +1016,10 @@
       statDeclinedCount.textContent = declinedCount.toLocaleString("he-IL");
       statPendingCount.textContent = pendingCount.toLocaleString("he-IL");
 
-      sendAllUnsentBtn.textContent = `שלח לכל מי שטרם קיבל (${unsentCount})`;
+      sendAllUnsentBtn.textContent = `שלח אוטומטית לכל מי שטרם קיבל (${unsentCount})`;
       sendAllUnsentBtn.disabled = unsentCount === 0;
 
-      sendAllPendingBtn.textContent = `שלח תזכורת למי שטרם ענה (${pendingCount})`;
+      sendAllPendingBtn.textContent = `שלח תזכורת אוטומטית למי שטרם ענה (${pendingCount})`;
       sendAllPendingBtn.disabled = pendingCount === 0;
 
       statDietaryBreakdown.innerHTML = "";
@@ -942,6 +1137,13 @@
           sentTag.className = "sent-tag";
           sentTag.textContent = " • נשלחה הזמנה ✓";
           nameWrap.appendChild(sentTag);
+        }
+
+        if (guest.lastSendError) {
+          const errTag = document.createElement("span");
+          errTag.className = "guest-error-tag";
+          errTag.textContent = `⚠ ${guest.lastSendError}`;
+          nameWrap.appendChild(errTag);
         }
 
         tdName.appendChild(nameWrap);
@@ -1078,9 +1280,10 @@
     }
 
     function startRealtimeListener() {
-      if (unsubscribeGuests) {
-        unsubscribeGuests();
-      }
+      if (unsubscribeGuests) unsubscribeGuests();
+      if (unsubscribeSenderStatus) unsubscribeSenderStatus();
+      if (unsubscribeJobs) unsubscribeJobs();
+      if (senderCheckInterval) clearInterval(senderCheckInterval);
 
       dashboardAlert.classList.add("hidden");
       connectionStatus.innerHTML =
@@ -1120,6 +1323,56 @@
           dashboardAlert.classList.remove("hidden");
         }
       );
+
+      // האזנה לסטטוס השולח האוטומטי במחשב
+      unsubscribeSenderStatus = onSnapshot(
+        doc(db, "system", "whatsappSender"),
+        (snap) => {
+          lastSenderDoc = snap.exists() ? snap.data() : null;
+          renderSenderStatus();
+        },
+        () => {
+          lastSenderDoc = null;
+          renderSenderStatus();
+        }
+      );
+
+      senderCheckInterval = setInterval(renderSenderStatus, 10000);
+
+      // האזנה להתקדמות משימת השליחה האוטומטית האחרונה
+      unsubscribeJobs = onSnapshot(
+        collection(db, "sendJobs"),
+        (snapshot) => {
+          if (snapshot.empty) {
+            renderActiveJob(null);
+            return;
+          }
+          const jobs = [];
+          snapshot.forEach((docSnap) => {
+            jobs.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          jobs.sort((a, b) => {
+            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+            return tB - tA;
+          });
+          const latest = jobs[0];
+          const isRecentCompleted =
+            latest.updatedAt?.toMillis && Date.now() - latest.updatedAt.toMillis() < 10 * 60 * 1000;
+          if (
+            latest.status === "queued" ||
+            latest.status === "running" ||
+            isRecentCompleted
+          ) {
+            renderActiveJob(latest);
+          } else {
+            renderActiveJob(null);
+          }
+        },
+        (error) => {
+          console.error("sendJobs listener error:", error);
+        }
+      );
     }
 
     // חיפוש וסינון
@@ -1146,6 +1399,18 @@
       if (unsubscribeGuests) {
         unsubscribeGuests();
         unsubscribeGuests = null;
+      }
+      if (unsubscribeSenderStatus) {
+        unsubscribeSenderStatus();
+        unsubscribeSenderStatus = null;
+      }
+      if (unsubscribeJobs) {
+        unsubscribeJobs();
+        unsubscribeJobs = null;
+      }
+      if (senderCheckInterval) {
+        clearInterval(senderCheckInterval);
+        senderCheckInterval = null;
       }
       sessionStorage.removeItem(STORAGE_KEYS.UNLOCKED);
       adminDashboard.classList.add("hidden");

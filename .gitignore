@@ -67,3 +67,7 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Local WhatsApp Auto-Sender session & cache (never commit!)
+.wwebjs_auth/
+.wwebjs_cache/

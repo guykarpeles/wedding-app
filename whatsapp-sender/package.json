@@ -1,0 +1,15 @@
+{
+  "name": "wedding-whatsapp-sender",
+  "version": "1.0.0",
+  "description": "שולח הודעות וואטסאפ אוטומטי בחינם למאגר מוזמני החתונה (מחובר ל-Firebase)",
+  "type": "module",
+  "main": "sender.js",
+  "scripts": {
+    "start": "node sender.js"
+  },
+  "dependencies": {
+    "firebase": "^10.14.1",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}

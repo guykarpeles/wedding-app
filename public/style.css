@@ -1191,6 +1191,111 @@ textarea.form-control {
   gap: 8px;
 }
 
+/* Auto WhatsApp Sender Status & Live Progress */
+.sender-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 0.88rem;
+}
+
+.sender-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.sender-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sender-dot.online {
+  background: var(--whatsapp-green);
+  box-shadow: 0 0 0 3px rgba(32, 184, 88, 0.25);
+  animation: pulse 2s infinite;
+}
+
+.sender-dot.qr {
+  background: var(--warning-color);
+  box-shadow: 0 0 0 3px rgba(180, 122, 31, 0.22);
+}
+
+.sender-dot.offline {
+  background: #a9a29a;
+}
+
+.sender-hint {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.auto-send-progress {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1.5px solid rgba(32, 184, 88, 0.35);
+  box-shadow: var(--shadow-sm);
+  animation: fadeSlideIn 0.25s ease-out;
+}
+
+.auto-send-progress-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.auto-send-progress-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.auto-send-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  margin-top: 8px;
+}
+
+.auto-send-errors {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid rgba(199, 71, 71, 0.25);
+  font-size: 0.84rem;
+  color: var(--danger-hover);
+}
+
+.auto-send-errors ul {
+  margin-top: 6px;
+  padding-right: 18px;
+}
+
+.guest-error-tag {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--danger-color);
+}
+
 /* WhatsApp Template Card */
 .template-header {
   display: flex;

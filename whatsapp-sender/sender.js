@@ -1,0 +1,375 @@
+import fs from "node:fs";
+import pkg from "whatsapp-web.js";
+import qrcode from "qrcode-terminal";
+import { initializeApp } from "firebase/app";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  query,
+  where,
+  onSnapshot,
+  serverTimestamp
+} from "firebase/firestore";
+
+const { Client, LocalAuth } = pkg;
+
+// ============================================================================
+// הגדרות השולח האוטומטי
+// ============================================================================
+
+// השהייה אקראית בין הודעות (במילישניות) כדי שוואטסאפ לא יחסום את המספר כספאם
+const MIN_DELAY_MS = 3500; // 3.5 שניות
+const MAX_DELAY_MS = 6500; // 6.5 שניות
+
+// כתובת ברירת מחדל של אתר ההזמנה
+const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
+
+// הגדרות Firebase של הפרויקט שלך
+const firebaseConfig = {
+  apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
+  authDomain: "weddinglastcall.firebaseapp.com",
+  projectId: "weddinglastcall",
+  storageBucket: "weddinglastcall.firebasestorage.app",
+  messagingSenderId: "367436323184",
+  appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const senderStatusRef = doc(db, "system", "whatsappSender");
+
+// ============================================================================
+// פונקציות עזר
+// ============================================================================
+
+function formatPhoneForWhatsApp(rawPhone) {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00972")) {
+    return "972" + digits.slice(5);
+  }
+  if (digits.startsWith("0")) {
+    return "972" + digits.slice(1);
+  }
+  return digits;
+}
+
+function randomDelayMs() {
+  return Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1)) + MIN_DELAY_MS;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function detectLocalBrowserPath() {
+  const candidates = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+let currentStatus = "starting";
+let connectedPhone = "";
+let isProcessingJob = false;
+let heartbeatTimer = null;
+
+async function publishSenderStatus(status, extra = {}) {
+  currentStatus = status;
+  try {
+    await setDoc(
+      senderStatusRef,
+      {
+        status,
+        connectedPhone,
+        lastHeartbeatMs: Date.now(),
+        updatedAt: serverTimestamp(),
+        ...extra
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.error("שגיאה בעדכון סטטוס השולח ב-Firebase:", err.message);
+  }
+}
+
+function startHeartbeat() {
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(() => {
+    publishSenderStatus(currentStatus);
+  }, 15000);
+}
+
+// ============================================================================
+// אתחול לקוח WhatsApp Web (שומר חיבור מקומי כדי לסרוק QR רק פעם אחת)
+// ============================================================================
+
+const executablePath = detectLocalBrowserPath();
+const puppeteerConfig = {
+  headless: true,
+  args: [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-gpu"
+  ]
+};
+if (executablePath) {
+  puppeteerConfig.executablePath = executablePath;
+}
+
+console.log("=========================================================");
+console.log("  שולח הודעות וואטסאפ אוטומטי לחתונה (חינמי)");
+console.log("=========================================================");
+console.log("מאתחל חיבור ל-WhatsApp Web...");
+if (executablePath) {
+  console.log(`משתמש בדפדפן מותקן: ${executablePath}`);
+}
+
+const client = new Client({
+  authStrategy: new LocalAuth({ dataPath: "./.wwebjs_auth" }),
+  puppeteer: puppeteerConfig
+});
+
+client.on("qr", (qr) => {
+  console.log("\n📱 סרוק את קוד ה-QR הבא מהוואטסאפ בטלפון שלך:");
+  console.log("   (וואטסאפ בטלפון -> מכשירים מקושרים -> קישור מכשיר)\n");
+  qrcode.generate(qr, { small: true });
+  publishSenderStatus("qr");
+});
+
+client.on("authenticated", () => {
+  console.log("✓ האימות הצליח! טוען את החיבור לוואטסאפ...");
+});
+
+client.on("auth_failure", (msg) => {
+  console.error("✗ שגיאת אימות וואטסאפ:", msg);
+  publishSenderStatus("offline", { lastError: "שגיאת אימות וואטסאפ" });
+});
+
+client.on("disconnected", (reason) => {
+  console.warn("⚠ הוואטסאפ התנתק:", reason);
+  publishSenderStatus("offline", { lastError: String(reason || "התנתק") });
+});
+
+client.on("ready", async () => {
+  connectedPhone = client.info?.wid?.user || "";
+  console.log("\n=========================================================");
+  console.log(`✓ וואטסאפ מחובר ומוכן! (מספר: ${connectedPhone || "מחובר"})`);
+  console.log("עכשיו אפשר להיכנס ללוח הניהול (admin.html) וללחוץ על");
+  console.log('הכפתור הירוק "שלח אוטומטית לכולם עכשיו"!');
+  console.log("השאר חלון זה פתוח בזמן השליחה.");
+  console.log("=========================================================\n");
+
+  await publishSenderStatus("ready");
+  startHeartbeat();
+  listenForSendJobs();
+});
+
+// ============================================================================
+// האזנה לפקודות שליחה מלוח הניהול (admin.html) דרך Firestore
+// ============================================================================
+
+let unsubscribeJobs = null;
+
+function listenForSendJobs() {
+  if (unsubscribeJobs) unsubscribeJobs();
+
+  const jobsQuery = query(collection(db, "sendJobs"), where("status", "==", "queued"));
+
+  unsubscribeJobs = onSnapshot(
+    jobsQuery,
+    async (snapshot) => {
+      if (isProcessingJob || snapshot.empty) return;
+
+      const jobs = [];
+      snapshot.forEach((docSnap) => {
+        jobs.push({ id: docSnap.id, ...docSnap.data() });
+      });
+
+      // מעבד את המשימה הוותיקה ביותר קודם
+      jobs.sort((a, b) => {
+        const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+        const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        return tA - tB;
+      });
+
+      await processSendJob(jobs[0]);
+    },
+    (error) => {
+      console.error("שגיאה בהאזנה למשימות שליחה מ-Firestore:", error.message);
+    }
+  );
+}
+
+async function processSendJob(job) {
+  isProcessingJob = true;
+  const jobRef = doc(db, "sendJobs", job.id);
+  const guestIds = Array.isArray(job.guestIds) ? job.guestIds : [];
+  const baseUrl = (job.baseUrl || FALLBACK_SITE_URL).replace(/\/+$/, "");
+  const template =
+    job.template ||
+    "היי {name}! 💍\nאנחנו מתחתנים ונשמח ממש לחגוג איתך!\nלאישור הגעה מהיר לחץ/י על הקישור האישי שלך:\n{link}";
+
+  let sentCount = 0;
+  let failedCount = 0;
+  const errors = [];
+  let wasCancelled = false;
+
+  console.log(`\n🚀 מתחיל משימת שליחה אוטומטית (${guestIds.length} מוזמנים)...`);
+  await publishSenderStatus("sending", { activeJobId: job.id });
+
+  try {
+    await updateDoc(jobRef, {
+      status: "running",
+      total: guestIds.length,
+      sent: 0,
+      failed: 0,
+      currentGuestName: "",
+      errors: [],
+      startedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    for (let i = 0; i < guestIds.length; i++) {
+      // בדיקה אם בעל החתונה לחץ "עצור שליחה" בלוח הניהול
+      const freshJobSnap = await getDoc(jobRef);
+      if (freshJobSnap.exists() && freshJobSnap.data().status === "cancelled") {
+        console.log("⏹ השליחה נעצרה ידנית מלוח הניהול.");
+        wasCancelled = true;
+        break;
+      }
+
+      const guestId = guestIds[i];
+      const guestRef = doc(db, "guests", guestId);
+      const guestSnap = await getDoc(guestRef);
+
+      if (!guestSnap.exists()) {
+        failedCount += 1;
+        errors.push({ guestId, name: "לא נמצא", phone: "", reason: "המוזמן נמחק מהמאגר" });
+        continue;
+      }
+
+      const guest = guestSnap.data();
+      const guestName = guest.fullName || "אורח";
+      const formattedPhone = formatPhoneForWhatsApp(guest.phone);
+
+      await updateDoc(jobRef, {
+        currentGuestName: guestName,
+        updatedAt: serverTimestamp()
+      });
+
+      if (!formattedPhone) {
+        failedCount += 1;
+        const reason = "מספר טלפון לא תקין";
+        errors.push({ guestId, name: guestName, phone: guest.phone || "", reason });
+        console.warn(`  ✗ [${i + 1}/${guestIds.length}] ${guestName} — ${reason}`);
+        await updateDoc(guestRef, { lastSendError: reason });
+      } else {
+        try {
+          const numberId = await client.getNumberId(formattedPhone);
+
+          if (!numberId) {
+            failedCount += 1;
+            const reason = "המספר לא רשום בוואטסאפ";
+            errors.push({ guestId, name: guestName, phone: guest.phone || "", reason });
+            console.warn(`  ✗ [${i + 1}/${guestIds.length}] ${guestName} (${guest.phone}) — ${reason}`);
+            await updateDoc(guestRef, { lastSendError: reason });
+          } else {
+            const personalLink = `${baseUrl}/?g=${encodeURIComponent(guestId)}`;
+            const message = template
+              .replaceAll("{name}", guestName)
+              .replaceAll("{link}", personalLink);
+
+            await client.sendMessage(numberId._serialized, message);
+
+            sentCount += 1;
+            console.log(`  ✓ [${i + 1}/${guestIds.length}] נשלח בהצלחה אל ${guestName} (${guest.phone})`);
+
+            await updateDoc(guestRef, {
+              invitationSent: true,
+              invitedAt: serverTimestamp(),
+              lastSendError: ""
+            });
+          }
+        } catch (sendErr) {
+          failedCount += 1;
+          const reason = sendErr?.message || "שגיאה בשליחה";
+          errors.push({ guestId, name: guestName, phone: guest.phone || "", reason });
+          console.error(`  ✗ [${i + 1}/${guestIds.length}] שגיאה בשליחה אל ${guestName}:`, reason);
+          await updateDoc(guestRef, { lastSendError: reason }).catch(() => {});
+        }
+      }
+
+      await updateDoc(jobRef, {
+        sent: sentCount,
+        failed: failedCount,
+        errors,
+        updatedAt: serverTimestamp()
+      });
+
+      // השהייה מבוקרת לפני המוזמן הבא (חוץ מהאחרון)
+      if (i < guestIds.length - 1) {
+        const delay = randomDelayMs();
+        await sleep(delay);
+      }
+    }
+
+    if (!wasCancelled) {
+      await updateDoc(jobRef, {
+        status: "completed",
+        sent: sentCount,
+        failed: failedCount,
+        currentGuestName: "",
+        errors,
+        completedAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      console.log(`\n🎉 סבב השליחה הסתיים! נשלחו: ${sentCount}, נכשלו: ${failedCount}\n`);
+    }
+  } catch (err) {
+    console.error("שגיאה כללית במשימת השליחה:", err);
+    await updateDoc(jobRef, {
+      status: "failed",
+      sent: sentCount,
+      failed: failedCount,
+      errors: [...errors, { guestId: "", name: "מערכת", phone: "", reason: err.message }],
+      updatedAt: serverTimestamp()
+    }).catch(() => {});
+  } finally {
+    isProcessingJob = false;
+    await publishSenderStatus("ready", { activeJobId: null });
+  }
+}
+
+// סגירה מסודרת כשסוגרים את החלון (Ctrl+C)
+async function shutdown() {
+  console.log("\nמנתק את שולח הוואטסאפ...");
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  if (unsubscribeJobs) unsubscribeJobs();
+  await publishSenderStatus("offline", { activeJobId: null });
+  try {
+    await client.destroy();
+  } catch {
+    // התעלמות
+  }
+  process.exit(0);
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+publishSenderStatus("starting");
+client.initialize();
