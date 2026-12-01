@@ -18,7 +18,7 @@ import {
   serverTimestamp
 } from "firebase/firestore";
 
-const { Client, LocalAuth } = pkg;
+const { Client, LocalAuth, MessageMedia } = pkg;
 
 // טעינת פרטי ההתחברות המאובטחים של הבוט מקובץ .env מקומי (לא נשמר ב-Git)
 function loadLocalEnv() {
@@ -282,6 +282,23 @@ async function processSendJob(job) {
   console.log(`\n🚀 מתחיל משימת שליחה אוטומטית (${guestIds.length} מוזמנים)...`);
   await publishSenderStatus("sending", { activeJobId: job.id });
 
+  // טעינת תמונת ההזמנה אם הופעלה שליחה עם תמונה
+  let inviteMedia = null;
+  if (job.includeImage) {
+    try {
+      const mediaSnap = await getDoc(doc(db, "system", "inviteMedia"));
+      if (mediaSnap.exists()) {
+        const m = mediaSnap.data();
+        if (m.mimeType && m.base64) {
+          inviteMedia = new MessageMedia(m.mimeType, m.base64, m.fileName || "invitation.jpg");
+          console.log(`🖼️  נמצאה תמונת הזמנה (${m.fileName || "invitation.jpg"}) — תישלח עם כל הודעה!`);
+        }
+      }
+    } catch (mediaErr) {
+      console.warn("⚠ לא ניתן היה לטעון תמונת הזמנה, ממשיך בשליחת טקסט בלבד:", mediaErr.message);
+    }
+  }
+
   try {
     await updateDoc(jobRef, {
       status: "running",
@@ -345,7 +362,11 @@ async function processSendJob(job) {
               .replaceAll("{name}", guestName)
               .replaceAll("{link}", personalLink);
 
-            await client.sendMessage(numberId._serialized, message);
+            if (inviteMedia) {
+              await client.sendMessage(numberId._serialized, inviteMedia, { caption: message });
+            } else {
+              await client.sendMessage(numberId._serialized, message);
+            }
 
             sentCount += 1;
             console.log(`  ✓ [${i + 1}/${guestIds.length}] נשלח בהצלחה אל ${guestName} (${guest.phone})`);

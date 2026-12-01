@@ -351,8 +351,39 @@
         rows="4"
       ></textarea>
 
+      <!-- העלאת תמונה מצורפת להודעת הוואטסאפ (למשל תמונת ההזמנה) -->
+      <div class="wa-media-box">
+        <div class="wa-media-top">
+          <div>
+            <div class="wa-media-label">תמונה מצורפת להודעת הוואטסאפ (אופציונלי)</div>
+            <span class="field-hint">לדוגמה: תמונת ההזמנה לחתונה — תישלח אוטומטית עם ההודעה ככיתוב דרך שולח הוואטסאפ האוטומטי.</span>
+          </div>
+          <div class="wa-media-actions">
+            <input
+              type="file"
+              id="wa-image-input"
+              class="sr-only"
+              accept="image/jpeg,image/png,image/webp"
+            >
+            <button type="button" id="wa-upload-image-btn" class="btn btn-secondary btn-sm">
+              🖼️ העלה תמונה
+            </button>
+            <button type="button" id="wa-remove-image-btn" class="btn btn-danger-outline btn-sm hidden">
+              הסר תמונה
+            </button>
+          </div>
+        </div>
+
+        <label id="wa-include-image-wrap" class="wa-media-toggle hidden">
+          <input type="checkbox" id="wa-include-image-checkbox" checked>
+          <span>צרף את התמונה להודעות שנשלחות אוטומטית (<span id="wa-image-filename"></span>)</span>
+        </label>
+        <div id="wa-media-feedback" class="alert hidden" style="margin-top: 10px; margin-bottom: 0;" role="status"></div>
+      </div>
+
       <div class="template-preview">
-        <span class="template-preview-label">תצוגה מקדימה לדוגמה:</span>
+        <span class="template-preview-label">תצוגה מקדימה להודעת הוואטסאפ:</span>
+        <img id="template-preview-img" class="template-preview-img hidden" alt="תצוגה מקדימה של תמונת ההזמנה">
         <span id="template-preview-text"></span>
       </div>
 
@@ -627,9 +658,19 @@
     // Template & Broadcast Elements
     const templateTextarea = document.getElementById("whatsapp-template");
     const templatePreviewText = document.getElementById("template-preview-text");
+    const templatePreviewImg = document.getElementById("template-preview-img");
     const resetTemplateBtn = document.getElementById("reset-template-btn");
     const sendAllUnsentBtn = document.getElementById("send-all-unsent-btn");
     const sendAllPendingBtn = document.getElementById("send-all-pending-btn");
+
+    // WhatsApp Image Attachment Elements
+    const waImageInput = document.getElementById("wa-image-input");
+    const waUploadImageBtn = document.getElementById("wa-upload-image-btn");
+    const waRemoveImageBtn = document.getElementById("wa-remove-image-btn");
+    const waIncludeImageWrap = document.getElementById("wa-include-image-wrap");
+    const waIncludeImageCheckbox = document.getElementById("wa-include-image-checkbox");
+    const waImageFilename = document.getElementById("wa-image-filename");
+    const waMediaFeedback = document.getElementById("wa-media-feedback");
 
     // Auto-Sender Status & Progress Elements
     const senderDot = document.getElementById("sender-dot");
@@ -703,10 +744,12 @@
     let unsubscribeGuests = null;
     let unsubscribeInvites = null;
     let unsubscribeSenderStatus = null;
+    let unsubscribeInviteMedia = null;
     let unsubscribeJobs = null;
     let unsubscribeAdmins = null;
     let senderCheckInterval = null;
     let lastSenderDoc = null;
+    let savedInviteMedia = null;
     let activeJob = null;
     let batchQueue = [];
     let batchIndex = 0;
@@ -1393,7 +1436,138 @@
         fullName: "גיא כהן"
       };
       templatePreviewText.textContent = buildPersonalizedMessage(sampleGuest);
+
+      const showImg = Boolean(savedInviteMedia?.base64 && waIncludeImageCheckbox.checked);
+      if (showImg) {
+        templatePreviewImg.src = `data:${savedInviteMedia.mimeType || "image/jpeg"};base64,${savedInviteMedia.base64}`;
+        templatePreviewImg.classList.remove("hidden");
+      } else {
+        templatePreviewImg.classList.add("hidden");
+      }
     }
+
+    // =========================================================================
+    // העלאה, דחיסה ושמירת תמונת הזמנה לשליחה בוואטסאפ (system/inviteMedia)
+    // =========================================================================
+
+    function renderInviteMediaUI() {
+      const hasMedia = Boolean(savedInviteMedia?.base64);
+      waUploadImageBtn.textContent = hasMedia ? "🖼️ החלף תמונה" : "🖼️ העלה תמונה";
+      waRemoveImageBtn.classList.toggle("hidden", !hasMedia);
+      waIncludeImageWrap.classList.toggle("hidden", !hasMedia);
+      if (hasMedia) {
+        waImageFilename.textContent = savedInviteMedia.fileName || "invitation.jpg";
+      }
+      updateTemplatePreview();
+    }
+
+    function compressImageForWhatsApp(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("לא ניתן לקרוא את קובץ התמונה"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("קובץ התמונה אינו תקין"));
+          img.onload = () => {
+            const maxDim = 1200;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // דחיסה איכותית כדי שהתמונה תיראה חדה בוואטסאפ ותתאים למגבלת Firestore
+            let quality = 0.85;
+            let dataUrl = canvas.toDataURL("image/jpeg", quality);
+            let base64 = dataUrl.split(",")[1];
+            while (base64.length > 720000 && quality > 0.45) {
+              quality -= 0.1;
+              dataUrl = canvas.toDataURL("image/jpeg", quality);
+              base64 = dataUrl.split(",")[1];
+            }
+
+            if (base64.length > 780000) {
+              reject(new Error("התמונה גדולה מדי גם לאחר דחיסה. אנא נסו תמונה קטנה יותר."));
+              return;
+            }
+
+            const baseName = (file.name || "invitation").replace(/\.[^.]+$/, "").slice(0, 80);
+            resolve({
+              mimeType: "image/jpeg",
+              base64,
+              fileName: `${baseName}.jpg`
+            });
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    waUploadImageBtn.addEventListener("click", () => waImageInput.click());
+
+    waImageInput.addEventListener("change", async () => {
+      waMediaFeedback.classList.add("hidden");
+      const file = waImageInput.files?.[0];
+      waImageInput.value = "";
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        showFeedback(waMediaFeedback, "אנא בחרו קובץ תמונה בלבד (JPG, PNG או WEBP).", true);
+        return;
+      }
+
+      waUploadImageBtn.disabled = true;
+      waUploadImageBtn.textContent = "מעלה ושומר...";
+
+      try {
+        const compressed = await compressImageForWhatsApp(file);
+        await setDoc(doc(db, "system", "inviteMedia"), {
+          mimeType: compressed.mimeType,
+          base64: compressed.base64,
+          fileName: compressed.fileName,
+          updatedAt: serverTimestamp()
+        });
+        waIncludeImageCheckbox.checked = true;
+        showFeedback(waMediaFeedback, "התמונה נשמרה בהצלחה! היא תצורף אוטומטית לכל הודעת וואטסאפ שתישלח.", false);
+      } catch (error) {
+        console.error("Error saving invite image:", error);
+        showFeedback(waMediaFeedback, error.message || "אירעה שגיאה בשמירת התמונה.", true);
+      } finally {
+        waUploadImageBtn.disabled = false;
+        renderInviteMediaUI();
+      }
+    });
+
+    waRemoveImageBtn.addEventListener("click", async () => {
+      waMediaFeedback.classList.add("hidden");
+      if (!window.confirm("להסיר את התמונה המצורפת מהודעות הוואטסאפ?")) return;
+      waRemoveImageBtn.disabled = true;
+      try {
+        await deleteDoc(doc(db, "system", "inviteMedia"));
+        showFeedback(waMediaFeedback, "התמונה הוסרה. מעכשיו יישלחו הודעות טקסט בלבד.", false);
+      } catch (error) {
+        console.error("Error removing invite image:", error);
+        showFeedback(waMediaFeedback, "אירעה שגיאה בהסרת התמונה.", true);
+      } finally {
+        waRemoveImageBtn.disabled = false;
+      }
+    });
+
+    waIncludeImageCheckbox.addEventListener("change", updateTemplatePreview);
 
     function refreshAllWhatsAppLinks() {
       guestsTbody.querySelectorAll("a[data-guest-id]").forEach((link) => {
@@ -1604,9 +1778,11 @@
         return;
       }
 
+      const willIncludeImage = Boolean(savedInviteMedia?.base64 && waIncludeImageCheckbox.checked);
       const modeText = mode === "pending" ? "תזכורת" : "הזמנה אישית";
+      const imgNote = willIncludeImage ? " (כולל התמונה המצורפת 🖼️)" : "";
       const confirmed = window.confirm(
-        `לשלוח עכשיו אוטומטית בוואטסאפ ${modeText} ל-${targetGuests.length} מוזמנים?\n` +
+        `לשלוח עכשיו אוטומטית בוואטסאפ ${modeText}${imgNote} ל-${targetGuests.length} מוזמנים?\n` +
           "ההודעות יישלחו ברקע אחת אחרי השנייה עם השם והלינק האישי של כל מוזמן."
       );
       if (!confirmed) return;
@@ -1617,6 +1793,7 @@
           template: templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE,
           baseUrl: getSiteBaseUrl(),
           guestIds: targetGuests.map((g) => g.id),
+          includeImage: willIncludeImage,
           status: "queued",
           total: targetGuests.length,
           sent: 0,
@@ -2059,6 +2236,7 @@
       if (unsubscribeGuests) { unsubscribeGuests(); unsubscribeGuests = null; }
       if (unsubscribeInvites) { unsubscribeInvites(); unsubscribeInvites = null; }
       if (unsubscribeSenderStatus) { unsubscribeSenderStatus(); unsubscribeSenderStatus = null; }
+      if (unsubscribeInviteMedia) { unsubscribeInviteMedia(); unsubscribeInviteMedia = null; }
       if (unsubscribeJobs) { unsubscribeJobs(); unsubscribeJobs = null; }
       if (unsubscribeAdmins) { unsubscribeAdmins(); unsubscribeAdmins = null; }
       if (senderCheckInterval) { clearInterval(senderCheckInterval); senderCheckInterval = null; }
@@ -2120,6 +2298,18 @@
         () => {
           lastSenderDoc = null;
           renderSenderStatus();
+        }
+      );
+
+      unsubscribeInviteMedia = onSnapshot(
+        doc(db, "system", "inviteMedia"),
+        (snap) => {
+          savedInviteMedia = snap.exists() ? snap.data() : null;
+          renderInviteMediaUI();
+        },
+        () => {
+          savedInviteMedia = null;
+          renderInviteMediaUI();
         }
       );
 

@@ -201,7 +201,7 @@ service cloud.firestore {
 
     function isValidSendJobDoc(data) {
       return hasOnlyAllowedFields([
-          'mode', 'template', 'baseUrl', 'guestIds', 'status',
+          'mode', 'template', 'baseUrl', 'guestIds', 'status', 'includeImage',
           'total', 'sent', 'failed', 'currentGuestName', 'errors',
           'createdAt', 'startedAt', 'completedAt', 'updatedAt'
         ]) &&
@@ -210,6 +210,7 @@ service cloud.firestore {
         isValidBaseUrl(data.baseUrl) &&
         data.guestIds is list && data.guestIds.size() >= 1 && data.guestIds.size() <= 500 &&
         data.status in ['queued', 'running', 'completed', 'cancelled', 'failed'] &&
+        (!('includeImage' in data) || data.includeImage is bool) &&
         data.total is int && data.total >= 0 && data.total <= 500 &&
         data.sent is int && data.sent >= 0 && data.sent <= 500 &&
         data.failed is int && data.failed >= 0 && data.failed <= 500 &&
@@ -218,6 +219,14 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'createdAt') &&
         isOptionalTimestamp(data, 'startedAt') &&
         isOptionalTimestamp(data, 'completedAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidInviteMediaDoc(data) {
+      return hasOnlyAllowedFields(['mimeType', 'base64', 'fileName', 'updatedAt']) &&
+        data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.base64 is string && data.base64.size() >= 100 && data.base64.size() <= 800000 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
         isOptionalTimestamp(data, 'updatedAt');
     }
 
@@ -295,12 +304,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // WhatsApp Sender Live Status & QR Code (PRIVATE - NEVER public!)
+    // WhatsApp Sender Live Status, QR Code & Invite Media (PRIVATE - NEVER public!)
     match /system/{docId} {
       allow read: if isAdmin() || isSenderBot();
-      allow create, update: if (isAdmin() || isSenderBot()) &&
-        docId == 'whatsappSender' &&
-        isValidSenderStatusDoc(request.resource.data);
+      allow create, update: if (
+          (isAdmin() || isSenderBot()) &&
+          docId == 'whatsappSender' &&
+          isValidSenderStatusDoc(request.resource.data)
+        ) || (
+          isAdmin() &&
+          docId == 'inviteMedia' &&
+          isValidInviteMediaDoc(request.resource.data)
+        );
       allow delete: if isAdmin();
     }
 

@@ -1599,6 +1599,65 @@ textarea.form-control {
   gap: 10px;
 }
 
+/* WhatsApp Invite Image Attachment */
+.wa-media-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.wa-media-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wa-media-label {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.wa-media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wa-media-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wa-media-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--whatsapp-green);
+  cursor: pointer;
+}
+
+.template-preview-img {
+  display: block;
+  max-width: 260px;
+  max-height: 260px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  margin: 6px 0 10px;
+  border: 1px solid rgba(32, 184, 88, 0.2);
+  object-fit: contain;
+}
+
 @media (max-width: 639px) {
   .ai-extracted-row {
     grid-template-columns: auto 1fr;
