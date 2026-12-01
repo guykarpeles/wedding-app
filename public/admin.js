@@ -1,5 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
+import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
@@ -28,6 +32,7 @@ import {
 
 const SUPER_ADMIN_EMAIL = "guy.karpeles@gmail.com";
 const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
+const RECAPTCHA_ENTERPRISE_SITE_KEY = "6Leb3DsuAAAAALfsw2eps6tS_K544LHj_x28FJjy";
 const DEFAULT_WHATSAPP_TEMPLATE =
   "היי {name}! 💍\nאנחנו מתחתנים ונשמח ממש לחגוג איתך!\nלאישור הגעה מהיר לחץ/י על הקישור האישי שלך:\n{link}";
 const LAST_WEDDING_STORAGE_KEY = "wedding_studio_selected_wedding_id";
@@ -41,10 +46,24 @@ const firebaseConfig = {
   appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
 };
 
+if (
+  typeof self !== "undefined" &&
+  (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+) {
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
+
 const app = initializeApp(firebaseConfig);
+initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_ENTERPRISE_SITE_KEY),
+  isTokenAutoRefreshEnabled: true
+});
 const auth = getAuth(app);
 const db = getFirestore(app);
-const ai = getAI(app, { backend: new GoogleAIBackend() });
+const ai = getAI(app, {
+  backend: new GoogleAIBackend(),
+  useLimitedUseAppCheckTokens: true
+});
 
 const guestExtractionSchema = Schema.object({
   properties: {

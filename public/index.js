@@ -1,5 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
+import {
   getAuth,
   signInAnonymously
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -11,6 +15,8 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const RECAPTCHA_ENTERPRISE_SITE_KEY = "6Leb3DsuAAAAALfsw2eps6tS_K544LHj_x28FJjy";
+
 const firebaseConfig = {
   apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
   authDomain: "weddinglastcall.firebaseapp.com",
@@ -20,7 +26,18 @@ const firebaseConfig = {
   appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
 };
 
+if (
+  typeof self !== "undefined" &&
+  (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+) {
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
+
 const app = initializeApp(firebaseConfig);
+initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_ENTERPRISE_SITE_KEY),
+  isTokenAutoRefreshEnabled: true
+});
 const auth = getAuth(app);
 const db = getFirestore(app);
 
