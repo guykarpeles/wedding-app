@@ -1443,7 +1443,7 @@ waConnectBtn.addEventListener("click", async () => {
     );
   } catch (err) {
     console.error("Connect WA error:", err);
-    alert("שגיאה בבקשת חיבור הוואטסאפ.");
+    alert(`שגיאה בבקשת חיבור הוואטסאפ (${err?.code || err?.message || "unknown"}). נסה לרענן את הדף (Ctrl+Shift+R).`);
   } finally {
     waConnectBtn.disabled = false;
   }
