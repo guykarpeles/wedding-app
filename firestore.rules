@@ -242,6 +242,21 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'updatedAt');
     }
 
+    function isValidWeddingWhatsappDoc(data) {
+      return hasOnlyAllowedFields([
+          'status', 'connectedPhone', 'qrDataUrl', 'command',
+          'activeJobId', 'lastError', 'lastHeartbeatMs', 'updatedAt'
+        ]) &&
+        (!('status' in data) || data.status in ['offline', 'connecting', 'qr', 'ready', 'sending']) &&
+        isOptionalString(data, 'connectedPhone', 30) &&
+        isOptionalString(data, 'qrDataUrl', 20000) &&
+        (!('command' in data) || data.command in ['none', 'connect', 'disconnect']) &&
+        (!('activeJobId' in data) || data.activeJobId == null || (data.activeJobId is string && data.activeJobId.size() <= 120)) &&
+        isOptionalString(data, 'lastError', 300) &&
+        (!('lastHeartbeatMs' in data) || data.lastHeartbeatMs is number) &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
     // ===============================================================
     // Multi-Tenant Wedding Collections
     // ===============================================================
@@ -297,6 +312,21 @@ service cloud.firestore {
         allow create, update: if isWeddingAdmin(weddingId) &&
           mediaId == 'inviteImage' &&
           isValidInviteMediaDoc(request.resource.data);
+        allow delete: if isWeddingAdmin(weddingId);
+      }
+
+      // Per-Wedding Private WhatsApp Session State & QR Code (Isolated to THIS wedding!)
+      match /whatsapp/{docId} {
+        allow read: if isWeddingAdmin(weddingId) || isSenderBot();
+        allow create, update: if docId == 'state' && (
+          (isSenderBot() && isValidWeddingWhatsappDoc(request.resource.data)) ||
+          (
+            isWeddingAdmin(weddingId) &&
+            request.resource.data.keys().hasOnly(['command', 'updatedAt', 'status', 'connectedPhone', 'qrDataUrl', 'activeJobId', 'lastError', 'lastHeartbeatMs']) &&
+            request.resource.data.command in ['connect', 'disconnect'] &&
+            isValidWeddingWhatsappDoc(request.resource.data)
+          )
+        );
         allow delete: if isWeddingAdmin(weddingId);
       }
 

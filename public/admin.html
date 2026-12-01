@@ -419,20 +419,30 @@
             <span id="template-preview-text"></span>
           </div>
 
-          <!-- סטטוס השולח המרכזי -->
+          <!-- סטטוס חיבור הוואטסאפ הפרטי של חתונה זו -->
           <div class="sender-status-row">
-            <div class="sender-status-pill">
-              <span id="sender-dot" class="sender-dot offline" aria-hidden="true"></span>
-              <span id="sender-status-text">בודק חיבור לשולח הוואטסאפ האוטומטי...</span>
+            <div>
+              <div class="sender-status-pill">
+                <span id="sender-dot" class="sender-dot offline" aria-hidden="true"></span>
+                <span id="sender-status-text">בודק חיבור וואטסאפ לחתונה זו...</span>
+              </div>
+              <span id="sender-status-hint" class="sender-hint"></span>
             </div>
-            <span id="sender-status-hint" class="sender-hint"></span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="wa-connect-btn" class="btn btn-whatsapp btn-sm hidden">
+                🔗 חבר וואטסאפ לחתונה זו (קבל QR)
+              </button>
+              <button type="button" id="wa-disconnect-btn" class="btn btn-danger-outline btn-sm hidden">
+                נתק וואטסאפ
+              </button>
+            </div>
           </div>
 
-          <!-- QR מוצג אך ורק למנהל-העל -->
+          <!-- QR פרטי לחתונה זו בלבד (לסריקה מהטלפון של בעלי החתונה!) -->
           <div id="qr-scan-box" class="qr-scan-box hidden">
-            <h3>סרוק את קוד ה-QR מהוואטסאפ בטלפון (מנהל מערכת)</h3>
-            <p>וואטסאפ בטלפון ← מכשירים מקושרים ← קישור מכשיר:</p>
-            <img id="qr-scan-img" class="qr-scan-img" alt="קוד QR לחיבור וואטסאפ">
+            <h3>סרוק את קוד ה-QR מהוואטסאפ הפרטי של חתונה זו</h3>
+            <p>וואטסאפ בטלפון ← מכשירים מקושרים ← קישור מכשיר ← סרוק את הקוד הזה:</p>
+            <img id="qr-scan-img" class="qr-scan-img" alt="קוד QR פרטי לחיבור וואטסאפ">
           </div>
 
           <!-- 4 כפתורי שליחה אוטומטית -->
@@ -785,6 +795,8 @@
     const senderDot = document.getElementById("sender-dot");
     const senderStatusText = document.getElementById("sender-status-text");
     const senderStatusHint = document.getElementById("sender-status-hint");
+    const waConnectBtn = document.getElementById("wa-connect-btn");
+    const waDisconnectBtn = document.getElementById("wa-disconnect-btn");
     const qrScanBox = document.getElementById("qr-scan-box");
     const qrScanImg = document.getElementById("qr-scan-img");
     const sendAllUnsentBtn = document.getElementById("send-all-unsent-btn");
@@ -857,7 +869,8 @@
     let invitesByToken = new Map();
     let allGuests = [];
     let savedInviteMedia = null;
-    let lastSenderDoc = null;
+    let engineStatusDoc = null;
+    let weddingWaDoc = null;
     let activeJob = null;
     let editingGuest = null;
 
@@ -868,7 +881,8 @@
     let batchSentCount = 0;
 
     let unsubscribeWeddingsList = null;
-    let unsubscribeSenderStatus = null;
+    let unsubscribeEngineStatus = null;
+    let unsubscribeWeddingWaState = null;
     let unsubscribeGuests = null;
     let unsubscribeInvites = null;
     let unsubscribeInviteMedia = null;
@@ -964,13 +978,14 @@
       if (unsubscribeGuests) { unsubscribeGuests(); unsubscribeGuests = null; }
       if (unsubscribeInvites) { unsubscribeInvites(); unsubscribeInvites = null; }
       if (unsubscribeInviteMedia) { unsubscribeInviteMedia(); unsubscribeInviteMedia = null; }
+      if (unsubscribeWeddingWaState) { unsubscribeWeddingWaState(); unsubscribeWeddingWaState = null; }
       if (unsubscribeJobs) { unsubscribeJobs(); unsubscribeJobs = null; }
     }
 
     function stopAllListeners() {
       stopWeddingListeners();
       if (unsubscribeWeddingsList) { unsubscribeWeddingsList(); unsubscribeWeddingsList = null; }
-      if (unsubscribeSenderStatus) { unsubscribeSenderStatus(); unsubscribeSenderStatus = null; }
+      if (unsubscribeEngineStatus) { unsubscribeEngineStatus(); unsubscribeEngineStatus = null; }
       if (senderCheckInterval) { clearInterval(senderCheckInterval); senderCheckInterval = null; }
     }
 
@@ -998,9 +1013,11 @@
         invitesByToken = new Map();
         allGuests = [];
         savedInviteMedia = null;
+        weddingWaDoc = null;
         activeJob = null;
         clearAiWorkspace();
         renderInviteMediaUI();
+        renderSenderStatus();
         renderActiveJob(null);
         rebuildMergedGuests();
         startActiveWeddingListeners(weddingId);
@@ -1054,6 +1071,18 @@
         () => {
           savedInviteMedia = null;
           renderInviteMediaUI();
+        }
+      );
+
+      unsubscribeWeddingWaState = onSnapshot(
+        doc(db, "weddings", weddingId, "whatsapp", "state"),
+        (snap) => {
+          weddingWaDoc = snap.exists() ? snap.data() : null;
+          renderSenderStatus();
+        },
+        () => {
+          weddingWaDoc = null;
+          renderSenderStatus();
         }
       );
 
@@ -1903,48 +1932,121 @@
     batchSkipBtn.addEventListener("click", () => { batchIndex += 1; renderCurrentBatchStep(); });
     [batchCloseBtn, batchStopBtn, batchDoneCloseBtn].forEach((b) => b.addEventListener("click", () => batchModal.classList.add("hidden")));
 
-    // Central Auto-Sender Status
+    // Per-Wedding Private WhatsApp Status & QR Control
+    function isEngineOnline() {
+      if (!engineStatusDoc) return false;
+      const lastBeat = Number(engineStatusDoc.lastHeartbeatMs) || 0;
+      return Date.now() - lastBeat < 45000 && engineStatusDoc.status === "ready";
+    }
+
     function isAutoSenderOnline() {
-      if (!lastSenderDoc) return false;
-      const status = lastSenderDoc.status;
-      const lastBeat = Number(lastSenderDoc.lastHeartbeatMs) || 0;
+      if (!isEngineOnline() || !weddingWaDoc) return false;
+      const status = weddingWaDoc.status;
+      const lastBeat = Number(weddingWaDoc.lastHeartbeatMs) || 0;
       return Date.now() - lastBeat < 45000 && (status === "ready" || status === "sending");
     }
 
     function renderSenderStatus() {
-      const status = lastSenderDoc?.status || "offline";
-      const lastBeat = Number(lastSenderDoc?.lastHeartbeatMs) || 0;
-      const isFresh = Date.now() - lastBeat < 45000;
+      const engineUp = isEngineOnline();
+      const waStatus = weddingWaDoc?.status || "offline";
+      const waFresh = Date.now() - (Number(weddingWaDoc?.lastHeartbeatMs) || 0) < 45000;
+      const isConnected = engineUp && waFresh && (waStatus === "ready" || waStatus === "sending");
+      const isWaitingQr = engineUp && waFresh && waStatus === "qr";
+      const isConnecting = engineUp && (weddingWaDoc?.command === "connect" || (waFresh && waStatus === "connecting"));
 
-      if (isFresh && (status === "ready" || status === "sending")) {
+      waConnectBtn.classList.add("hidden");
+      waDisconnectBtn.classList.add("hidden");
+      qrScanBox.classList.add("hidden");
+
+      if (!engineUp) {
+        senderDot.className = "sender-dot offline";
+        senderStatusText.textContent = "שרת שליחת הוואטסאפ כבוי כרגע";
+        senderStatusHint.innerHTML = isSuperAdminUser
+          ? 'הפעל את <span class="code-chip">start-sender.bat</span> במחשב כדי לאפשר לכל חתונה לחבר את הוואטסאפ שלה.'
+          : "שרת השליחה אינו פעיל כרגע — ניתן להשתמש בשליחה הידנית או להמתין שמנהל המערכת יפעיל אותו.";
+        waTabDot.classList.add("hidden");
+        return;
+      }
+
+      if (isConnected) {
         senderDot.className = "sender-dot online";
-        const phoneLabel = isSuperAdminUser && lastSenderDoc.connectedPhone ? ` (${lastSenderDoc.connectedPhone})` : "";
+        const phoneLabel = weddingWaDoc.connectedPhone ? ` (${weddingWaDoc.connectedPhone})` : "";
         senderStatusText.textContent =
-          status === "sending"
-            ? `שולח הוואטסאפ האוטומטי פעיל ושולח עכשיו${phoneLabel}`
-            : `שולח הוואטסאפ האוטומטי מחובר ומוכן${phoneLabel}`;
-        senderStatusHint.textContent = "לחיצה אחת על הכפתור תשלח לכולם אוטומטית ברקע!";
-        qrScanBox.classList.add("hidden");
+          waStatus === "sending"
+            ? `הוואטסאפ של חתונה זו מחובר ושולח עכשיו${phoneLabel}`
+            : `הוואטסאפ הפרטי של חתונה זו מחובר ומוכן${phoneLabel}`;
+        senderStatusHint.textContent = "ההודעות של חתונה זו נשלחות ישירות מהמספר הזה!";
+        waDisconnectBtn.classList.remove("hidden");
         waTabDot.classList.remove("hidden");
-      } else if (isFresh && status === "qr" && isSuperAdminUser) {
+      } else if (isWaitingQr) {
         senderDot.className = "sender-dot qr";
-        senderStatusText.textContent = "ממתין לסריקת קוד QR לחיבור וואטסאפ";
-        senderStatusHint.textContent = "סרוק את קוד ה-QR שמופיע ממש כאן למטה מהוואטסאפ בטלפון";
+        senderStatusText.textContent = "ממתין לסריקת קוד ה-QR הפרטי של חתונה זו";
+        senderStatusHint.textContent = "סרוק את קוד ה-QR למטה מהוואטסאפ של החתן/הכלה.";
+        waDisconnectBtn.classList.remove("hidden");
         waTabDot.classList.remove("hidden");
-        if (lastSenderDoc?.qrDataUrl) {
-          qrScanImg.src = lastSenderDoc.qrDataUrl;
+        if (weddingWaDoc?.qrDataUrl) {
+          qrScanImg.src = weddingWaDoc.qrDataUrl;
           qrScanBox.classList.remove("hidden");
         }
+      } else if (isConnecting) {
+        senderDot.className = "sender-dot qr";
+        senderStatusText.textContent = "מאתחל חיבור וואטסאפ פרטי לחתונה זו...";
+        senderStatusHint.textContent = "מייצר קוד QR ייחודי עבורכם, אנא המתינו מספר שניות...";
+        waTabDot.classList.remove("hidden");
       } else {
         senderDot.className = "sender-dot offline";
-        senderStatusText.textContent = "שולח הוואטסאפ האוטומטי כבוי כרגע";
-        senderStatusHint.innerHTML = isSuperAdminUser
-          ? 'להפעלה: לחץ פעמיים על <span class="code-chip">start-sender.bat</span> במחשב'
-          : "ניתן לשלוח ידנית כגיבוי או להמתין שמנהל המערכת יפעיל את השולח האוטומטי.";
-        qrScanBox.classList.add("hidden");
+        senderStatusText.textContent = "עדיין לא חובר וואטסאפ לחתונה זו";
+        senderStatusHint.textContent =
+          weddingWaDoc?.lastError
+            ? `הודעה אחרונה: ${weddingWaDoc.lastError}`
+            : "לחצו על הכפתור כדי לקבל קוד QR ולחבר את הוואטסאפ הפרטי שלכם.";
+        waConnectBtn.classList.remove("hidden");
         waTabDot.classList.add("hidden");
       }
     }
+
+    waConnectBtn.addEventListener("click", async () => {
+      if (!currentWeddingId) return;
+      waConnectBtn.disabled = true;
+      try {
+        await setDoc(
+          doc(db, "weddings", currentWeddingId, "whatsapp", "state"),
+          {
+            command: "connect",
+            status: "connecting",
+            lastError: "",
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.error("Connect WA error:", err);
+        alert("שגיאה בבקשת חיבור הוואטסאפ.");
+      } finally {
+        waConnectBtn.disabled = false;
+      }
+    });
+
+    waDisconnectBtn.addEventListener("click", async () => {
+      if (!currentWeddingId) return;
+      if (!window.confirm("לנתק את הוואטסאפ המחובר לחתונה זו?")) return;
+      waDisconnectBtn.disabled = true;
+      try {
+        await setDoc(
+          doc(db, "weddings", currentWeddingId, "whatsapp", "state"),
+          {
+            command: "disconnect",
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.error("Disconnect WA error:", err);
+        alert("שגיאה בניתוק הוואטסאפ.");
+      } finally {
+        waDisconnectBtn.disabled = false;
+      }
+    });
 
     function renderActiveJob(job) {
       activeJob = job;
@@ -2554,19 +2656,15 @@
         }
       );
 
-      // מנהל-על קורא את הסטטוס המלא + QR; זוגות קוראים רק סטטוס חי ללא QR
-      const statusDocRef = isSuperAdminUser
-        ? doc(db, "system", "whatsappSender")
-        : doc(db, "system", "whatsappStatus");
-
-      unsubscribeSenderStatus = onSnapshot(
-        statusDocRef,
+      // האזנה לסטטוס מנוע הוואטסאפ הכללי (האם השרת במחשב דלוק)
+      unsubscribeEngineStatus = onSnapshot(
+        doc(db, "system", "whatsappStatus"),
         (snap) => {
-          lastSenderDoc = snap.exists() ? snap.data() : null;
+          engineStatusDoc = snap.exists() ? snap.data() : null;
           renderSenderStatus();
         },
         () => {
-          lastSenderDoc = null;
+          engineStatusDoc = null;
           renderSenderStatus();
         }
       );
