@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -123,11 +123,44 @@
   </div>
 
   <!-- ================================================================
+       חלון עריכת פרטי מוזמן (שם ומספר טלפון)
+       ================================================================ -->
+  <div id="edit-guest-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="edit-guest-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="edit-guest-title">עריכת פרטי מוזמן</h2>
+        <button type="button" id="edit-guest-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
+      </div>
+
+      <div id="edit-guest-error" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="edit-guest-form" novalidate>
+        <div class="form-group">
+          <label for="edit-guest-name" class="form-label">שם מלא <span class="required-star">*</span></label>
+          <input type="text" id="edit-guest-name" class="form-control" required maxlength="100">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-guest-phone" class="form-label">מספר טלפון <span class="required-star">*</span></label>
+          <input type="tel" id="edit-guest-phone" class="form-control" dir="ltr" inputmode="tel" required maxlength="20">
+          <span class="field-hint">הקישור האישי של המוזמן ותשובת ההגעה שלו יישמרו ללא שינוי.</span>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="submit" id="edit-guest-save-btn" class="btn btn-primary">שמור שינויים</button>
+          <button type="button" id="edit-guest-cancel-btn" class="btn btn-secondary">ביטול</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
        לוח הניהול הראשי (נחשף רק לאחר אימות Google מורשה מול השרת)
        ================================================================ -->
   <main id="admin-dashboard" class="admin-wrapper hidden">
-    <header class="admin-header">
-      <div class="admin-title-group">
+    <header class="studio-topbar">
+      <div>
+        <span class="studio-brand-kicker">WEDDING STUDIO</span>
         <h1>ניהול מוזמנים ואישורי הגעה</h1>
         <div id="connection-status" class="live-badge">
           <span class="live-dot" aria-hidden="true"></span>
@@ -145,34 +178,16 @@
 
     <div id="dashboard-alert" class="alert alert-error hidden" role="alert"></div>
 
-    <!-- 1. כרטיסי סיכום בזמן אמת -->
-    <section class="stats-grid" aria-label="סטטיסטיקות חתונה בזמן אמת">
-      <article class="stat-card">
-        <div class="stat-card-top">
-          <span class="stat-label">סה״כ מגיעים בפועל</span>
-          <div class="stat-icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-            </svg>
-          </div>
-        </div>
+    <!-- 1. פס סטטיסטיקות אדריכלי בזמן אמת -->
+    <section class="kpi-strip" aria-label="סטטיסטיקות חתונה בזמן אמת">
+      <article class="kpi-cell">
+        <span class="stat-label">סה״כ מגיעים בפועל</span>
         <div id="stat-total-headcount" class="stat-value">0</div>
         <span id="stat-adults-children" class="stat-sub">מבוגרים: 0 | ילדים: 0</span>
       </article>
 
-      <article class="stat-card">
-        <div class="stat-card-top">
-          <span class="stat-label">מוזמנים במאגר</span>
-          <div class="stat-icon gold" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
-          </div>
-        </div>
+      <article class="kpi-cell">
+        <span class="stat-label">מוזמנים במאגר</span>
         <div id="stat-total-invited" class="stat-value">0</div>
         <div class="status-breakdown">
           <span class="status-badge status-attending">מגיעים: <strong id="stat-attending-count">0</strong></span>
@@ -181,10 +196,8 @@
         </div>
       </article>
 
-      <article class="stat-card dietary-card">
-        <div class="stat-card-top">
-          <span class="stat-label">רגישויות והעדפות תזונה (מבין המגיעים)</span>
-        </div>
+      <article class="kpi-cell">
+        <span class="stat-label">העדפות ורגישויות תזונה (מבין המגיעים)</span>
         <div id="stat-dietary-breakdown" class="dietary-breakdown">
           <span class="dietary-pill">צמחוני: <strong>0</strong></span>
           <span class="dietary-pill">טבעוני: <strong>0</strong></span>
@@ -195,6 +208,28 @@
       </article>
     </section>
 
+    <!-- לשוניות ניווט נקיות -->
+    <nav class="studio-tabs" role="tablist" aria-label="אזורי ניהול">
+      <button type="button" class="studio-tab is-active" data-tab="guests" role="tab" aria-selected="true">
+        מאגר מוזמנים
+      </button>
+      <button type="button" class="studio-tab" data-tab="ai" role="tab" aria-selected="false">
+        ✨ בוט AI להוספה
+      </button>
+      <button type="button" class="studio-tab" data-tab="whatsapp" role="tab" aria-selected="false">
+        <span>שליחת וואטסאפ ותמונה</span>
+        <span id="wa-tab-dot" class="tab-dot hidden" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="studio-tab" data-tab="invite" role="tab" aria-selected="false">
+        פרטי ההזמנה
+      </button>
+      <button type="button" class="studio-tab" data-tab="admins" role="tab" aria-selected="false">
+        מנהלים מורשים
+      </button>
+    </nav>
+
+    <!-- טאב 1: מאגר מוזמנים (הוספה + טבלה) -->
+    <div id="tab-panel-guests" class="tab-panel">
     <!-- 2. הוספת מוזמנים למאגר -->
     <section class="card" aria-labelledby="add-guest-heading">
       <div class="template-header">
@@ -258,7 +293,10 @@
         </div>
       </div>
     </section>
+    </div>
 
+    <!-- טאב 2: בוט AI להוספת מוזמנים -->
+    <div id="tab-panel-ai" class="tab-panel hidden">
     <!-- 2.5 בוט AI להוספת מוזמנים מקבצים, צילומי מסך וטקסט חופשי -->
     <section class="card ai-bot-card" aria-labelledby="ai-bot-heading">
       <div class="template-header">
@@ -330,7 +368,10 @@
         </div>
       </div>
     </section>
+    </div>
 
+    <!-- טאב 3: שליחת וואטסאפ ותמונה -->
+    <div id="tab-panel-whatsapp" class="tab-panel hidden">
     <!-- 3. תבנית הודעת הוואטסאפ + כפתור שליחה אוטומטית -->
     <section class="card" aria-labelledby="template-heading">
       <div class="template-header">
@@ -442,9 +483,10 @@
         <div id="auto-send-errors" class="auto-send-errors hidden"></div>
       </div>
     </section>
+    </div>
 
-    <!-- 4. טבלת מאגר המוזמנים -->
-    <section class="card" aria-labelledby="guests-heading">
+    <!-- טאב 1 (חלק ב׳): טבלת מאגר המוזמנים -->
+    <section id="guests-table-section" class="card" aria-labelledby="guests-heading" style="margin-top: 20px;">
       <div class="table-toolbar">
         <h2 id="guests-heading">מאגר המוזמנים (<span id="visible-count">0</span>)</h2>
 
@@ -494,6 +536,8 @@
       </div>
     </section>
 
+    <!-- טאב 4: עריכת פרטי ההזמנה -->
+    <div id="tab-panel-invite" class="tab-panel hidden">
     <!-- 5. עריכת פרטי ההזמנה (מתעדכן מיד בכל הלינקים של המוזמנים) -->
     <section class="card" aria-labelledby="event-editor-heading">
       <div class="template-header">
@@ -562,7 +606,10 @@
         </div>
       </form>
     </section>
+    </div>
 
+    <!-- טאב 5: מנהלים מורשים -->
+    <div id="tab-panel-admins" class="tab-panel hidden">
     <!-- 6. ניהול כתובות אימייל מורשות לניהול (מסונכרן בזמן אמת עם קולקציית admins ב-Firebase) -->
     <section class="card" aria-labelledby="admins-heading">
       <div class="template-header">
@@ -598,6 +645,7 @@
 
       <div id="admins-list" class="admins-list"></div>
     </section>
+    </div>
   </main>
 
   <script type="module">
@@ -789,6 +837,45 @@
 
     // Event Details Editor Elements
     const eventConfigForm = document.getElementById("event-config-form");
+
+    // Studio Tabs & Edit Guest Modal Elements
+    const studioTabButtons = document.querySelectorAll(".studio-tab");
+    const tabPanels = {
+      guests: document.getElementById("tab-panel-guests"),
+      ai: document.getElementById("tab-panel-ai"),
+      whatsapp: document.getElementById("tab-panel-whatsapp"),
+      invite: document.getElementById("tab-panel-invite"),
+      admins: document.getElementById("tab-panel-admins")
+    };
+    const guestsTableSection = document.getElementById("guests-table-section");
+    const waTabDot = document.getElementById("wa-tab-dot");
+
+    const editGuestModal = document.getElementById("edit-guest-modal");
+    const editGuestForm = document.getElementById("edit-guest-form");
+    const editGuestNameInput = document.getElementById("edit-guest-name");
+    const editGuestPhoneInput = document.getElementById("edit-guest-phone");
+    const editGuestError = document.getElementById("edit-guest-error");
+    const editGuestSaveBtn = document.getElementById("edit-guest-save-btn");
+    const editGuestCloseBtn = document.getElementById("edit-guest-close-btn");
+    const editGuestCancelBtn = document.getElementById("edit-guest-cancel-btn");
+    let editingGuest = null;
+
+    function switchStudioTab(tabName) {
+      studioTabButtons.forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      Object.entries(tabPanels).forEach(([key, el]) => {
+        if (el) el.classList.toggle("hidden", key !== tabName);
+      });
+      // טבלת המוזמנים מוצגת תחת "מאגר מוזמנים" וגם מתחת ל"בוט AI" כדי לראות מיד את ההוספה
+      guestsTableSection.classList.toggle("hidden", tabName !== "guests" && tabName !== "ai");
+    }
+
+    studioTabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => switchStudioTab(btn.dataset.tab));
+    });
     const eventConfigFeedback = document.getElementById("event-config-feedback");
     const cfgBadgeInput = document.getElementById("cfg-badge");
     const cfgName1Input = document.getElementById("cfg-name-1");
@@ -1235,6 +1322,7 @@
         }
       }
       if (pastedImages.length > 0) {
+        switchStudioTab("ai");
         await addAiFiles(pastedImages);
         showFeedback(aiFeedback, `הודבק צילום מסך מהלוח! לחץ על "נתח וחלץ מוזמנים" כדי להפעיל את הבוט.`, false);
       }
@@ -1781,10 +1869,12 @@
             : `שולח הוואטסאפ האוטומטי מחובר ומוכן${phoneLabel}`;
         senderStatusHint.textContent = "לחיצה אחת על הכפתור תשלח לכולם אוטומטית ברקע!";
         qrScanBox.classList.add("hidden");
+        waTabDot.classList.remove("hidden");
       } else if (isFresh && status === "qr") {
         senderDot.className = "sender-dot qr";
         senderStatusText.textContent = "ממתין לסריקת קוד QR לחיבור וואטסאפ";
         senderStatusHint.textContent = "סרוק את קוד ה-QR שמופיע ממש כאן למטה מהוואטסאפ בטלפון";
+        waTabDot.classList.remove("hidden");
         if (lastSenderDoc?.qrDataUrl) {
           qrScanImg.src = lastSenderDoc.qrDataUrl;
           qrScanBox.classList.remove("hidden");
@@ -1795,6 +1885,7 @@
         senderStatusHint.innerHTML =
           'להפעלת שליחה אוטומטית בכפתור אחד: הפעל את <span class="code-chip">start-sender.bat</span> מסייר הקבצים של Windows';
         qrScanBox.classList.add("hidden");
+        waTabDot.classList.add("hidden");
       }
     }
 
@@ -2213,13 +2304,19 @@
           }
         });
 
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-sm btn-secondary";
+        editBtn.textContent = "ערוך";
+        editBtn.addEventListener("click", () => openEditGuestModal(guest));
+
         const deleteBtn = document.createElement("button");
         deleteBtn.type = "button";
         deleteBtn.className = "btn btn-sm btn-danger-outline";
         deleteBtn.textContent = "מחק";
         deleteBtn.addEventListener("click", () => handleDeleteGuest(guest, deleteBtn));
 
-        actionsDiv.append(waLink, copyBtn, deleteBtn);
+        actionsDiv.append(waLink, editBtn, copyBtn, deleteBtn);
         tdActions.appendChild(actionsDiv);
 
         tr.append(tdName, tdPhone, tdCounts, tdDietary, tdActions);
@@ -2228,6 +2325,100 @@
 
       guestsTbody.appendChild(fragment);
     }
+
+    // =========================================================================
+    // עריכת שם ומספר טלפון של מוזמן קיים (guests + invites)
+    // =========================================================================
+
+    function openEditGuestModal(guest) {
+      editingGuest = guest;
+      editGuestNameInput.value = guest.fullName || "";
+      editGuestPhoneInput.value = guest.phone || "";
+      editGuestError.classList.add("hidden");
+      editGuestSaveBtn.disabled = false;
+      editGuestSaveBtn.textContent = "שמור שינויים";
+      editGuestModal.classList.remove("hidden");
+      editGuestNameInput.focus();
+      editGuestNameInput.select();
+    }
+
+    function closeEditGuestModal() {
+      editingGuest = null;
+      editGuestModal.classList.add("hidden");
+    }
+
+    editGuestCloseBtn.addEventListener("click", closeEditGuestModal);
+    editGuestCancelBtn.addEventListener("click", closeEditGuestModal);
+    editGuestModal.addEventListener("click", (event) => {
+      if (event.target === editGuestModal) closeEditGuestModal();
+    });
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !editGuestModal.classList.contains("hidden")) {
+        closeEditGuestModal();
+      }
+    });
+
+    editGuestForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!editingGuest) return;
+      editGuestError.classList.add("hidden");
+
+      const fullName = editGuestNameInput.value.trim();
+      const phone = editGuestPhoneInput.value.trim();
+
+      if (fullName.length < 2) {
+        editGuestError.textContent = "אנא הזינו שם מלא (לפחות 2 תווים).";
+        editGuestError.classList.remove("hidden");
+        editGuestNameInput.focus();
+        return;
+      }
+
+      if (!isValidIsraeliPhone(phone)) {
+        editGuestError.textContent = "אנא הזינו מספר טלפון ישראלי תקין (לדוגמה: 050-1234567).";
+        editGuestError.classList.remove("hidden");
+        editGuestPhoneInput.focus();
+        return;
+      }
+
+      const normalizedPhone = formatPhoneForWhatsApp(phone);
+      const duplicate = allGuests.find(
+        (g) => g.id !== editingGuest.id && formatPhoneForWhatsApp(g.phone) === normalizedPhone
+      );
+      if (duplicate) {
+        editGuestError.textContent = `מספר הטלפון הזה כבר שייך למוזמן "${duplicate.fullName}".`;
+        editGuestError.classList.remove("hidden");
+        editGuestPhoneInput.focus();
+        return;
+      }
+
+      editGuestSaveBtn.disabled = true;
+      editGuestSaveBtn.textContent = "שומר...";
+
+      try {
+        const phoneChanged = formatPhoneForWhatsApp(editingGuest.phone) !== normalizedPhone;
+        const guestUpdates = { fullName, phone };
+        if (phoneChanged) {
+          guestUpdates.lastSendError = "";
+        }
+
+        await updateDoc(doc(db, "guests", editingGuest.id), guestUpdates);
+
+        if (editingGuest.inviteToken) {
+          await updateDoc(doc(db, "invites", editingGuest.inviteToken), {
+            displayName: fullName
+          }).catch((err) => console.warn("Could not sync invite displayName:", err));
+        }
+
+        closeEditGuestModal();
+        showFeedback(addGuestFeedback, `הפרטים של "${fullName}" עודכנו בהצלחה!`, false);
+      } catch (error) {
+        console.error("Error updating guest:", error);
+        editGuestError.textContent = "אירעה שגיאה בעדכון הפרטים. אנא נסו שוב.";
+        editGuestError.classList.remove("hidden");
+        editGuestSaveBtn.disabled = false;
+        editGuestSaveBtn.textContent = "שמור שינויים";
+      }
+    });
 
     async function handleDeleteGuest(guest, buttonEl) {
       const confirmed = window.confirm(
