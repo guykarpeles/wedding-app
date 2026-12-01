@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import pkg from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
+import QRCode from "qrcode";
 import { initializeApp } from "firebase/app";
 import {
   getFirestore,
@@ -143,25 +144,33 @@ const client = new Client({
   puppeteer: puppeteerConfig
 });
 
-client.on("qr", (qr) => {
+client.on("qr", async (qr) => {
   console.log("\n📱 סרוק את קוד ה-QR הבא מהוואטסאפ בטלפון שלך:");
   console.log("   (וואטסאפ בטלפון -> מכשירים מקושרים -> קישור מכשיר)\n");
   qrcode.generate(qr, { small: true });
-  publishSenderStatus("qr");
+  let qrDataUrl = "";
+  try {
+    qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
+  } catch (err) {
+    console.error("שגיאה ביצירת תמונת QR:", err.message);
+  }
+  await publishSenderStatus("qr", { qrDataUrl });
+  startHeartbeat();
 });
 
 client.on("authenticated", () => {
   console.log("✓ האימות הצליח! טוען את החיבור לוואטסאפ...");
+  publishSenderStatus("starting", { qrDataUrl: "" });
 });
 
 client.on("auth_failure", (msg) => {
   console.error("✗ שגיאת אימות וואטסאפ:", msg);
-  publishSenderStatus("offline", { lastError: "שגיאת אימות וואטסאפ" });
+  publishSenderStatus("offline", { qrDataUrl: "", lastError: "שגיאת אימות וואטסאפ" });
 });
 
 client.on("disconnected", (reason) => {
   console.warn("⚠ הוואטסאפ התנתק:", reason);
-  publishSenderStatus("offline", { lastError: String(reason || "התנתק") });
+  publishSenderStatus("offline", { qrDataUrl: "", lastError: String(reason || "התנתק") });
 });
 
 client.on("ready", async () => {
@@ -173,7 +182,7 @@ client.on("ready", async () => {
   console.log("השאר חלון זה פתוח בזמן השליחה.");
   console.log("=========================================================\n");
 
-  await publishSenderStatus("ready");
+  await publishSenderStatus("ready", { qrDataUrl: "" });
   startHeartbeat();
   listenForSendJobs();
 });
@@ -359,7 +368,7 @@ async function shutdown() {
   console.log("\nמנתק את שולח הוואטסאפ...");
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   if (unsubscribeJobs) unsubscribeJobs();
-  await publishSenderStatus("offline", { activeJobId: null });
+  await publishSenderStatus("offline", { activeJobId: null, qrDataUrl: "" });
   try {
     await client.destroy();
   } catch {

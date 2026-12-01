@@ -277,8 +277,15 @@
           <span id="sender-status-text">בודק חיבור לשולח הוואטסאפ האוטומטי...</span>
         </div>
         <span id="sender-status-hint" class="sender-hint">
-          להפעלת שליחה אוטומטית ברקע: לחץ פעמיים על <span class="code-chip">start-sender.bat</span> במחשב
+          להפעלת שליחה אוטומטית ברקע: הפעל את <span class="code-chip">start-sender.bat</span> מסייר הקבצים של Windows
         </span>
+      </div>
+
+      <!-- תצוגת QR ישירות בלוח הניהול כשממתינים לסריקה -->
+      <div id="qr-scan-box" class="qr-scan-box hidden">
+        <h3>סרוק את קוד ה-QR מהוואטסאפ בטלפון</h3>
+        <p>פתח וואטסאפ בטלפון ← מכשירים מקושרים ← קישור מכשיר ← וסרוק את הקוד הזה:</p>
+        <img id="qr-scan-img" class="qr-scan-img" alt="קוד QR לחיבור וואטסאפ">
       </div>
 
       <!-- פס שליחה לכל המאגר בלחיצה אחת -->
@@ -451,6 +458,8 @@
     const senderDot = document.getElementById("sender-dot");
     const senderStatusText = document.getElementById("sender-status-text");
     const senderStatusHint = document.getElementById("sender-status-hint");
+    const qrScanBox = document.getElementById("qr-scan-box");
+    const qrScanImg = document.getElementById("qr-scan-img");
     const autoSendProgressBox = document.getElementById("auto-send-progress");
     const autoSendTitle = document.getElementById("auto-send-title");
     const cancelAutoSendBtn = document.getElementById("cancel-auto-send-btn");
@@ -832,15 +841,21 @@
             ? `שולח הוואטסאפ האוטומטי פעיל ושולח עכשיו${phoneLabel}`
             : `שולח הוואטסאפ האוטומטי מחובר ומוכן${phoneLabel}`;
         senderStatusHint.textContent = "לחיצה אחת על הכפתור תשלח לכולם אוטומטית ברקע!";
+        qrScanBox.classList.add("hidden");
       } else if (isFresh && status === "qr") {
         senderDot.className = "sender-dot qr";
-        senderStatusText.textContent = "ממתין לסריקת קוד QR בחלון השולח במחשב";
-        senderStatusHint.textContent = "סרוק את ה-QR מהוואטסאפ בטלפון כדי לחבר את השליחה האוטומטית";
+        senderStatusText.textContent = "ממתין לסריקת קוד QR לחיבור וואטסאפ";
+        senderStatusHint.textContent = "סרוק את קוד ה-QR שמופיע ממש כאן למטה מהוואטסאפ בטלפון";
+        if (lastSenderDoc?.qrDataUrl) {
+          qrScanImg.src = lastSenderDoc.qrDataUrl;
+          qrScanBox.classList.remove("hidden");
+        }
       } else {
         senderDot.className = "sender-dot offline";
         senderStatusText.textContent = "שולח הוואטסאפ האוטומטי כבוי כרגע במחשב";
         senderStatusHint.innerHTML =
-          'להפעלת שליחה אוטומטית בכפתור אחד: לחץ פעמיים על <span class="code-chip">start-sender.bat</span> במחשב';
+          'להפעלת שליחה אוטומטית בכפתור אחד: הפעל את <span class="code-chip">start-sender.bat</span> מסייר הקבצים של Windows';
+        qrScanBox.classList.add("hidden");
       }
     }
 
