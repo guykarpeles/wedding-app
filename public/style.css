@@ -933,8 +933,56 @@ textarea.form-control {
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 20px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--hairline-strong);
+}
+
+/* Multi-Wedding Switcher Bar */
+.wedding-switcher-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  background: var(--bg-tinted);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+}
+
+.wedding-switcher-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+}
+
+.wedding-switcher-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.wedding-switcher-select {
+  max-width: 340px;
+  min-height: 40px;
+  padding: 6px 12px 6px 34px;
+  font-weight: 600;
+}
+
+.super-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bronze);
+  color: #fdfbf7;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .studio-brand-kicker {

@@ -1,63 +1,34 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model
+// Assumed Data Model (Multi-Tenant Wedding RSVP Platform)
 // ===============================================================
 //
-// Collection: admins
-// Document ID: lowercase admin email (e.g., "guy.karpeles@gmail.com")
-// Fields:
-//   - email: string (required, valid email matching document ID)
-//   - active: bool (required, must be true for admin privileges)
-//   - note: string (optional, max 100 chars)
-//   - createdAt: timestamp | null (optional)
+// Super-Admin: guy.karpeles@gmail.com (verified Google email)
+//   - Can create, view, switch between, edit, and delete ALL weddings
+//   - Controls which Gmail addresses (adminEmails) can access each wedding
+//   - Exclusively views central WhatsApp QR code (system/whatsappSender)
 //
-// Collection: guests (PRIVATE PII - Admin & least-privilege Sender Bot only)
-// Document ID: auto-generated Firestore ID
-// Fields:
-//   - fullName: string (required, 1..100 chars)
-//   - phone: string (required, 7..25 chars)
-//   - inviteToken: string (required, 16..64 chars, links to invites/{inviteToken})
-//   - invitationSent: bool (required)
-//   - invitedAt: timestamp | null (optional)
-//   - lastSendError: string (optional, max 300 chars)
-//   - createdAt: timestamp | null (immutable after create)
-//   - [legacy fields allowed for migration compatibility: status, adultsCount, childrenCount, dietary, notes, respondedAt]
+// Wedding Admin: any verified Gmail listed in weddings/{weddingId}.adminEmails
+//   - Can access ONLY the specific wedding(s) they were granted permission to
+//   - Cannot see or touch any other wedding's guests, invites, media, or jobs
+//   - Cannot modify adminEmails or create/delete weddings
 //
-// Collection: invites (NON-PII Personal RSVP - NO phone numbers)
-// Document ID: 32-char cryptographic inviteToken
-// Fields:
-//   - displayName: string (required, 1..100 chars, immutable for guests)
-//   - status: string (required: 'pending' | 'attending' | 'declined')
-//   - adultsCount: int (required, 0..10; >=1 when attending; 0 when declined)
-//   - childrenCount: int (required, 0..10; 0 when declined)
-//   - dietary: string (required: 'ללא הגבלה' | 'צמחוני' | 'טבעוני' | 'ללא גלוטן' | 'אחר')
-//   - notes: string (required, 0..200 chars; empty when declined)
-//   - respondedAt: timestamp | null (required on guest RSVP update)
+// Collection: weddings/{weddingId}
+//   - title: string (1..100)
+//   - adminEmails: list<string> (0..20 lowercase emails, Super-Admin editable only)
+//   - badge, coupleName1, coupleName2, subtitle, eventDate, eventTime, venue, wazeUrl, footerText
+//   - whatsappTemplate: string (0..2000)
+//   - createdAt, updatedAt: timestamp | null
 //
-// Collection: sendJobs (Admin creates/cancels; Sender Bot updates progress only)
-// Document ID: auto-generated Firestore ID
-// Fields:
-//   - mode: string ('unsent' | 'pending')
-//   - template: string (1..2000 chars, immutable)
-//   - baseUrl: string (https:// or http://localhost, immutable)
-//   - guestIds: list<string> (1..500 items, immutable)
-//   - status: string ('queued' | 'running' | 'completed' | 'cancelled' | 'failed')
-//   - total, sent, failed: int (0..500)
-//   - currentGuestName: string (0..120 chars)
-//   - errors: list<map> (0..500 items)
-//   - createdAt, startedAt, completedAt, updatedAt: timestamp | null
+// Subcollection: weddings/{weddingId}/guests/{guestId} (PRIVATE PII)
+// Subcollection: weddings/{weddingId}/invites/{inviteToken} (NON-PII Personal RSVP)
+// Subcollection: weddings/{weddingId}/media/inviteImage (WhatsApp Invitation Photo)
+// Subcollection: weddings/{weddingId}/sendJobs/{jobId} (WhatsApp Auto-Send Queue)
 //
-// Collection: system
-// Document ID: "whatsappSender" (Admin & Sender Bot only - hides QR from public)
-// Fields:
-//   - status: string ('starting' | 'qr' | 'ready' | 'sending' | 'offline')
-//   - connectedPhone: string (optional, max 30 chars)
-//   - qrDataUrl: string (optional, max 20000 chars)
-//   - activeJobId: string | null (optional, max 120 chars)
-//   - lastError: string (optional, max 300 chars)
-//   - lastHeartbeatMs: int | number (optional)
-//   - updatedAt: timestamp | null (optional)
+// Collection: weddingPublic/{weddingId} (NON-PII Invitation Header for Guests)
+// Collection: system/whatsappSender (Super-Admin & Sender Bot ONLY - contains QR)
+// Collection: system/whatsappStatus (Verified Email Users & Bot - status only, NO QR)
 //
 // ===============================================================
 
@@ -78,19 +49,20 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
 
-    function isBootstrapAdmin() {
-      return isVerifiedEmailUser() &&
-        request.auth.token.email.lower() == 'guy.karpeles@gmail.com';
+    function userEmail() {
+      return request.auth.token.email.lower();
     }
 
-    function isListedAdmin() {
-      return isVerifiedEmailUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())) &&
-        get(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())).data.active == true;
+    function isSuperAdmin() {
+      return isVerifiedEmailUser() && userEmail() == 'guy.karpeles@gmail.com';
     }
 
-    function isAdmin() {
-      return isBootstrapAdmin() || isListedAdmin();
+    function isWeddingAdmin(weddingId) {
+      return isSuperAdmin() || (
+        isVerifiedEmailUser() &&
+        exists(/databases/$(database)/documents/weddings/$(weddingId)) &&
+        userEmail() in get(/databases/$(database)/documents/weddings/$(weddingId)).data.adminEmails
+      );
     }
 
     // Dedicated least-privilege local WhatsApp sender bot account
@@ -101,13 +73,6 @@ service cloud.firestore {
 
     function hasOnlyAllowedFields(fields) {
       return request.resource.data.keys().hasOnly(fields);
-    }
-
-    function isValidEmail(email) {
-      return email is string &&
-        email.size() >= 5 &&
-        email.size() <= 254 &&
-        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
     }
 
     function isValidBaseUrl(url) {
@@ -134,24 +99,54 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Domain Validators (used on BOTH create and update)
+    // Domain Validators (enforced on BOTH create and update)
     // ===============================================================
 
-    function isValidAdminDoc(data, docId) {
-      return hasOnlyAllowedFields(['email', 'active', 'note', 'createdAt']) &&
-        data.email is string &&
-        data.email.lower() == docId &&
-        isValidEmail(data.email) &&
-        data.active is bool &&
-        isOptionalString(data, 'note', 100) &&
-        isOptionalTimestamp(data, 'createdAt');
+    function isValidWeddingDoc(data) {
+      return hasOnlyAllowedFields([
+          'title', 'adminEmails', 'badge', 'coupleName1', 'coupleName2',
+          'subtitle', 'eventDate', 'eventTime', 'venue', 'wazeUrl',
+          'footerText', 'whatsappTemplate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.adminEmails is list && data.adminEmails.size() <= 20 &&
+        data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 60 &&
+        data.coupleName1 is string && data.coupleName1.size() >= 1 && data.coupleName1.size() <= 60 &&
+        data.coupleName2 is string && data.coupleName2.size() <= 60 &&
+        data.subtitle is string && data.subtitle.size() <= 240 &&
+        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 100 &&
+        data.eventTime is string && data.eventTime.size() >= 1 && data.eventTime.size() <= 100 &&
+        data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 200 &&
+        data.wazeUrl is string && data.wazeUrl.size() <= 300 &&
+        (data.wazeUrl == '' || data.wazeUrl.matches('^https://.*')) &&
+        data.footerText is string && data.footerText.size() <= 120 &&
+        isOptionalString(data, 'whatsappTemplate', 2000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPublicWeddingDoc(data) {
+      return hasOnlyAllowedFields([
+          'badge', 'coupleName1', 'coupleName2', 'subtitle',
+          'eventDate', 'eventTime', 'venue', 'wazeUrl', 'footerText', 'updatedAt'
+        ]) &&
+        data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 60 &&
+        data.coupleName1 is string && data.coupleName1.size() >= 1 && data.coupleName1.size() <= 60 &&
+        data.coupleName2 is string && data.coupleName2.size() <= 60 &&
+        data.subtitle is string && data.subtitle.size() <= 240 &&
+        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 100 &&
+        data.eventTime is string && data.eventTime.size() >= 1 && data.eventTime.size() <= 100 &&
+        data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 200 &&
+        data.wazeUrl is string && data.wazeUrl.size() <= 300 &&
+        (data.wazeUrl == '' || data.wazeUrl.matches('^https://.*')) &&
+        data.footerText is string && data.footerText.size() <= 120 &&
+        isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidGuestDoc(data) {
       return hasOnlyAllowedFields([
           'fullName', 'phone', 'inviteToken', 'invitationSent', 'invitedAt',
-          'lastSendError', 'createdAt',
-          'status', 'adultsCount', 'childrenCount', 'dietary', 'notes', 'respondedAt'
+          'lastSendError', 'createdAt'
         ]) &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
@@ -159,17 +154,13 @@ service cloud.firestore {
         data.invitationSent is bool &&
         isOptionalTimestamp(data, 'invitedAt') &&
         isOptionalString(data, 'lastSendError', 300) &&
-        isOptionalTimestamp(data, 'createdAt') &&
-        (!('status' in data) || isValidStatus(data.status)) &&
-        (!('adultsCount' in data) || (data.adultsCount is int && data.adultsCount >= 0 && data.adultsCount <= 10)) &&
-        (!('childrenCount' in data) || (data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 10)) &&
-        (!('dietary' in data) || isValidDietary(data.dietary)) &&
-        isOptionalString(data, 'notes', 200) &&
-        isOptionalTimestamp(data, 'respondedAt');
+        isOptionalTimestamp(data, 'createdAt');
     }
 
     function isValidBotGuestUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invitationSent', 'invitedAt', 'lastSendError']) &&
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'invitationSent', 'invitedAt', 'lastSendError'
+        ]) &&
         isValidGuestDoc(request.resource.data);
     }
 
@@ -199,6 +190,14 @@ service cloud.firestore {
         isValidInviteDoc(request.resource.data);
     }
 
+    function isValidInviteMediaDoc(data) {
+      return hasOnlyAllowedFields(['mimeType', 'base64', 'fileName', 'updatedAt']) &&
+        data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.base64 is string && data.base64.size() >= 100 && data.base64.size() <= 800000 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
     function isValidSendJobDoc(data) {
       return hasOnlyAllowedFields([
           'mode', 'template', 'baseUrl', 'guestIds', 'status', 'includeImage',
@@ -222,32 +221,6 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'updatedAt');
     }
 
-    function isValidInviteMediaDoc(data) {
-      return hasOnlyAllowedFields(['mimeType', 'base64', 'fileName', 'updatedAt']) &&
-        data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
-        data.base64 is string && data.base64.size() >= 100 && data.base64.size() <= 800000 &&
-        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
-        isOptionalTimestamp(data, 'updatedAt');
-    }
-
-    function isValidEventConfigDoc(data) {
-      return hasOnlyAllowedFields([
-          'badge', 'coupleName1', 'coupleName2', 'subtitle',
-          'eventDate', 'eventTime', 'venue', 'wazeUrl', 'footerText', 'updatedAt'
-        ]) &&
-        data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 60 &&
-        data.coupleName1 is string && data.coupleName1.size() >= 1 && data.coupleName1.size() <= 60 &&
-        data.coupleName2 is string && data.coupleName2.size() <= 60 &&
-        data.subtitle is string && data.subtitle.size() <= 240 &&
-        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 100 &&
-        data.eventTime is string && data.eventTime.size() >= 1 && data.eventTime.size() <= 100 &&
-        data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 200 &&
-        data.wazeUrl is string && data.wazeUrl.size() <= 300 &&
-        (data.wazeUrl == '' || data.wazeUrl.matches('^https://.*')) &&
-        data.footerText is string && data.footerText.size() <= 120 &&
-        isOptionalTimestamp(data, 'updatedAt');
-    }
-
     function isValidSenderStatusDoc(data) {
       return hasOnlyAllowedFields([
           'status', 'connectedPhone', 'qrDataUrl', 'activeJobId',
@@ -262,89 +235,128 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'updatedAt');
     }
 
-    // ===============================================================
-    // Collection Rules
-    // ===============================================================
-
-    // Authorized Admin Emails Allowlist (manageable in Firebase Console or Admin Dashboard)
-    match /admins/{adminEmail} {
-      allow get: if isAdmin() || (isVerifiedEmailUser() && request.auth.token.email.lower() == adminEmail);
-      allow list: if isAdmin();
-      allow create, update: if isAdmin() && isValidAdminDoc(request.resource.data, adminEmail);
-      allow delete: if isAdmin() && adminEmail != 'guy.karpeles@gmail.com';
+    function isValidPublicSenderStatusDoc(data) {
+      return hasOnlyAllowedFields(['status', 'lastHeartbeatMs', 'updatedAt']) &&
+        data.status in ['starting', 'qr', 'ready', 'sending', 'offline'] &&
+        (!('lastHeartbeatMs' in data) || data.lastHeartbeatMs is number) &&
+        isOptionalTimestamp(data, 'updatedAt');
     }
 
-    // Private Guest List (PII: Phone numbers) - STRICTLY Admin & Least-Privilege Bot ONLY
-    match /guests/{guestId} {
-      allow read: if isAdmin() || isSenderBot();
-      allow create: if isAdmin() && isValidGuestDoc(request.resource.data);
+    // ===============================================================
+    // Multi-Tenant Wedding Collections
+    // ===============================================================
+
+    match /weddings/{weddingId} {
+      // Super-Admin & Sender Bot read all; Wedding Admins read ONLY weddings containing their email
+      allow read: if isSuperAdmin() || isSenderBot() || (
+        isVerifiedEmailUser() && userEmail() in resource.data.adminEmails
+      );
+      allow create: if isSuperAdmin() && isValidWeddingDoc(request.resource.data);
       allow update: if (
-          isAdmin() &&
-          isValidGuestDoc(request.resource.data) &&
+          isSuperAdmin() &&
+          isValidWeddingDoc(request.resource.data) &&
           (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
         ) || (
-          isSenderBot() && isValidBotGuestUpdate()
+          isVerifiedEmailUser() &&
+          userEmail() in resource.data.adminEmails &&
+          request.resource.data.adminEmails == resource.data.adminEmails &&
+          (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
+          isValidWeddingDoc(request.resource.data)
         );
-      allow delete: if isAdmin();
+      allow delete: if isSuperAdmin();
+
+      // Private Guest List (PII: phone numbers) - Isolated strictly to THIS wedding's admins + bot
+      match /guests/{guestId} {
+        allow read: if isWeddingAdmin(weddingId) || isSenderBot();
+        allow create: if isWeddingAdmin(weddingId) && isValidGuestDoc(request.resource.data);
+        allow update: if (
+            isWeddingAdmin(weddingId) &&
+            isValidGuestDoc(request.resource.data) &&
+            (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+          ) || (
+            isSenderBot() && isValidBotGuestUpdate()
+          );
+        allow delete: if isWeddingAdmin(weddingId);
+      }
+
+      // Personal Guest Invites (NO phone numbers; 32-char cryptographic token)
+      match /invites/{inviteToken} {
+        allow list: if isWeddingAdmin(weddingId);
+        allow get: if isWeddingAdmin(weddingId) || (isAuthenticated() && inviteToken.size() >= 16);
+        allow create: if isWeddingAdmin(weddingId) &&
+          inviteToken.size() >= 16 && inviteToken.size() <= 64 &&
+          isValidInviteDoc(request.resource.data);
+        allow update: if (isWeddingAdmin(weddingId) && isValidInviteDoc(request.resource.data)) ||
+          (isAuthenticated() && inviteToken.size() >= 16 && isValidGuestRsvpUpdate());
+        allow delete: if isWeddingAdmin(weddingId);
+      }
+
+      // WhatsApp Invitation Photo for THIS wedding
+      match /media/{mediaId} {
+        allow read: if isWeddingAdmin(weddingId) || isSenderBot();
+        allow create, update: if isWeddingAdmin(weddingId) &&
+          mediaId == 'inviteImage' &&
+          isValidInviteMediaDoc(request.resource.data);
+        allow delete: if isWeddingAdmin(weddingId);
+      }
+
+      // WhatsApp Automatic Send Jobs for THIS wedding
+      match /sendJobs/{jobId} {
+        allow read: if isWeddingAdmin(weddingId) || isSenderBot();
+        allow create: if isWeddingAdmin(weddingId) &&
+          request.resource.data.status == 'queued' &&
+          isValidSendJobDoc(request.resource.data);
+        allow update: if (
+            isWeddingAdmin(weddingId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            request.resource.data.status == 'cancelled' &&
+            isValidSendJobDoc(request.resource.data)
+          ) || (
+            isSenderBot() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'total', 'sent', 'failed', 'currentGuestName',
+              'errors', 'startedAt', 'completedAt', 'updatedAt'
+            ]) &&
+            isValidSendJobDoc(request.resource.data)
+          );
+        allow delete: if isWeddingAdmin(weddingId);
+      }
     }
 
-    // Personal Guest Invites (NO phone numbers; 32-char cryptographic token)
+    // Public Non-PII Event Details per Wedding (for Guest RSVP Page)
+    match /weddingPublic/{weddingId} {
+      allow get: if isAuthenticated();
+      allow list: if isSuperAdmin();
+      allow create, update: if isWeddingAdmin(weddingId) && isValidPublicWeddingDoc(request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Central WhatsApp Sender Private State (QR Code + Phone: Super-Admin & Bot ONLY!)
+    match /system/whatsappSender {
+      allow read: if isSuperAdmin() || isSenderBot();
+      allow create, update: if (isSuperAdmin() || isSenderBot()) &&
+        isValidSenderStatusDoc(request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Central WhatsApp Sender Public Status (NO QR, NO Phone: Verified Email Users & Bot)
+    match /system/whatsappStatus {
+      allow read: if isVerifiedEmailUser() || isSenderBot();
+      allow create, update: if (isSuperAdmin() || isSenderBot()) &&
+        isValidPublicSenderStatusDoc(request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Legacy single-wedding fallback for existing guest invite links (?g=<token> without wedding prefix)
     match /invites/{inviteToken} {
-      allow list: if isAdmin();
-      allow get: if isAdmin() || (isAuthenticated() && inviteToken.size() >= 16);
-      allow create: if isAdmin() &&
-        inviteToken.size() >= 16 && inviteToken.size() <= 64 &&
-        isValidInviteDoc(request.resource.data);
-      allow update: if (isAdmin() && isValidInviteDoc(request.resource.data)) ||
-        (isAuthenticated() && inviteToken.size() >= 16 && isValidGuestRsvpUpdate());
-      allow delete: if isAdmin();
+      allow get: if isAuthenticated() && inviteToken.size() >= 16;
+      allow update: if isAuthenticated() && inviteToken.size() >= 16 && isValidGuestRsvpUpdate();
+      allow list, create, delete: if isSuperAdmin();
     }
 
-    // WhatsApp Automatic Send Jobs Queue
-    match /sendJobs/{jobId} {
-      allow read: if isAdmin() || isSenderBot();
-      allow create: if isAdmin() &&
-        request.resource.data.status == 'queued' &&
-        isValidSendJobDoc(request.resource.data);
-      allow update: if (
-          isAdmin() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
-          request.resource.data.status == 'cancelled' &&
-          isValidSendJobDoc(request.resource.data)
-        ) || (
-          isSenderBot() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'total', 'sent', 'failed', 'currentGuestName',
-            'errors', 'startedAt', 'completedAt', 'updatedAt'
-          ]) &&
-          isValidSendJobDoc(request.resource.data)
-        );
-      allow delete: if isAdmin();
-    }
-
-    // WhatsApp Sender Live Status, QR Code & Invite Media (PRIVATE - NEVER public!)
-    match /system/{docId} {
-      allow read: if isAdmin() || isSenderBot();
-      allow create, update: if (
-          (isAdmin() || isSenderBot()) &&
-          docId == 'whatsappSender' &&
-          isValidSenderStatusDoc(request.resource.data)
-        ) || (
-          isAdmin() &&
-          docId == 'inviteMedia' &&
-          isValidInviteMediaDoc(request.resource.data)
-        );
-      allow delete: if isAdmin();
-    }
-
-    // Public Event Invitation Details (NO PII - Editable ONLY by Authorized Admins)
-    match /eventConfig/{docId} {
-      allow get: if isAuthenticated() && docId == 'main';
-      allow list: if isAdmin();
-      allow create, update: if isAdmin() &&
-        docId == 'main' &&
-        isValidEventConfigDoc(request.resource.data);
-      allow delete: if isAdmin();
+    match /eventConfig/main {
+      allow get: if isAuthenticated();
+      allow write: if isSuperAdmin();
     }
 
     // Default Deny Everything Else

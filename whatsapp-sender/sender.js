@@ -38,17 +38,13 @@ function loadLocalEnv() {
 loadLocalEnv();
 
 // ============================================================================
-// הגדרות השולח האוטומטי
+// הגדרות השולח האוטומטי (תומך בריבוי חתונות במקביל!)
 // ============================================================================
 
-// השהייה אקראית בין הודעות (במילישניות) כדי שוואטסאפ לא יחסום את המספר כספאם
 const MIN_DELAY_MS = 3500; // 3.5 שניות
 const MAX_DELAY_MS = 6500; // 6.5 שניות
-
-// כתובת ברירת מחדל של אתר ההזמנה
 const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
 
-// הגדרות Firebase של הפרויקט שלך
 const firebaseConfig = {
   apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
   authDomain: "weddinglastcall.firebaseapp.com",
@@ -62,6 +58,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const senderStatusRef = doc(db, "system", "whatsappSender");
+const publicStatusRef = doc(db, "system", "whatsappStatus");
 
 async function authenticateBot() {
   const email = process.env.SENDER_BOT_EMAIL;
@@ -70,22 +67,14 @@ async function authenticateBot() {
     throw new Error("חסר קובץ .env עם SENDER_BOT_EMAIL ו-SENDER_BOT_PASSWORD בתיקיית whatsapp-sender");
   }
   await signInWithEmailAndPassword(auth, email, password);
-  console.log("✓ אומת בהצלחה מול Firebase Auth (מצב מאובטח)");
+  console.log("✓ אומת בהצלחה מול Firebase Auth (מצב מאובטח רב-חתונות)");
 }
-
-// ============================================================================
-// פונקציות עזר
-// ============================================================================
 
 function formatPhoneForWhatsApp(rawPhone) {
   const digits = String(rawPhone || "").replace(/\D/g, "");
   if (!digits) return "";
-  if (digits.startsWith("00972")) {
-    return "972" + digits.slice(5);
-  }
-  if (digits.startsWith("0")) {
-    return "972" + digits.slice(1);
-  }
+  if (digits.startsWith("00972")) return "972" + digits.slice(5);
+  if (digits.startsWith("0")) return "972" + digits.slice(1);
   return digits;
 }
 
@@ -105,9 +94,7 @@ function detectLocalBrowserPath() {
     "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
   ];
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
+    if (fs.existsSync(candidate)) return candidate;
   }
   return undefined;
 }
@@ -116,21 +103,35 @@ let currentStatus = "starting";
 let connectedPhone = "";
 let isProcessingJob = false;
 let heartbeatTimer = null;
+const pendingJobQueue = []; // [{ weddingId, jobId, job }]
+const enqueuedJobKeys = new Set();
 
 async function publishSenderStatus(status, extra = {}) {
   currentStatus = status;
+  const nowMs = Date.now();
   try {
-    await setDoc(
-      senderStatusRef,
-      {
-        status,
-        connectedPhone,
-        lastHeartbeatMs: Date.now(),
-        updatedAt: serverTimestamp(),
-        ...extra
-      },
-      { merge: true }
-    );
+    await Promise.all([
+      setDoc(
+        senderStatusRef,
+        {
+          status,
+          connectedPhone,
+          lastHeartbeatMs: nowMs,
+          updatedAt: serverTimestamp(),
+          ...extra
+        },
+        { merge: true }
+      ),
+      setDoc(
+        publicStatusRef,
+        {
+          status,
+          lastHeartbeatMs: nowMs,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      )
+    ]);
   } catch (err) {
     console.error("שגיאה בעדכון סטטוס השולח ב-Firebase:", err.message);
   }
@@ -144,7 +145,7 @@ function startHeartbeat() {
 }
 
 // ============================================================================
-// אתחול לקוח WhatsApp Web (שומר חיבור מקומי כדי לסרוק QR רק פעם אחת)
+// אתחול לקוח WhatsApp Web
 // ============================================================================
 
 const executablePath = detectLocalBrowserPath();
@@ -163,7 +164,7 @@ if (executablePath) {
 }
 
 console.log("=========================================================");
-console.log("  שולח הודעות וואטסאפ אוטומטי לחתונה (חינמי)");
+console.log("  שולח וואטסאפ אוטומטי מרכזי (תומך בריבוי חתונות)");
 console.log("=========================================================");
 console.log("מאתחל חיבור ל-WhatsApp Web...");
 if (executablePath) {
@@ -188,7 +189,6 @@ client.on("change_state", (state) => {
 
 client.on("qr", async (qr) => {
   console.log("\n📱 סרוק את קוד ה-QR הבא מהוואטסאפ בטלפון שלך:");
-  console.log("   (וואטסאפ בטלפון -> מכשירים מקושרים -> קישור מכשיר)\n");
   qrcode.generate(qr, { small: true });
   let qrDataUrl = "";
   try {
@@ -218,56 +218,87 @@ client.on("disconnected", (reason) => {
 client.on("ready", async () => {
   connectedPhone = client.info?.wid?.user || "";
   console.log("\n=========================================================");
-  console.log(`✓ וואטסאפ מחובר ומוכן! (מספר: ${connectedPhone || "מחובר"})`);
-  console.log("עכשיו אפשר להיכנס ללוח הניהול (admin.html) וללחוץ על");
-  console.log('הכפתור הירוק "שלח אוטומטית לכולם עכשיו"!');
-  console.log("השאר חלון זה פתוח בזמן השליחה.");
+  console.log(`✓ וואטסאפ מחובר ומוכן לכל החתונות! (מספר: ${connectedPhone || "מחובר"})`);
+  console.log("מאזין למשימות שליחה מכל החתונות במערכת...");
   console.log("=========================================================\n");
 
   await publishSenderStatus("ready", { qrDataUrl: "" });
   startHeartbeat();
-  listenForSendJobs();
+  listenAcrossAllWeddings();
 });
 
 // ============================================================================
-// האזנה לפקודות שליחה מלוח הניהול (admin.html) דרך Firestore
+// האזנה לכל החתונות (weddings/{weddingId}/sendJobs)
 // ============================================================================
 
-let unsubscribeJobs = null;
+let unsubscribeWeddings = null;
+const weddingJobListeners = new Map(); // weddingId -> unsubscribe fn
 
-function listenForSendJobs() {
-  if (unsubscribeJobs) unsubscribeJobs();
+function listenAcrossAllWeddings() {
+  if (unsubscribeWeddings) unsubscribeWeddings();
 
-  const jobsQuery = query(collection(db, "sendJobs"), where("status", "==", "queued"));
+  unsubscribeWeddings = onSnapshot(
+    collection(db, "weddings"),
+    (snapshot) => {
+      const currentWeddingIds = new Set();
 
-  unsubscribeJobs = onSnapshot(
-    jobsQuery,
-    async (snapshot) => {
-      if (isProcessingJob || snapshot.empty) return;
-
-      const jobs = [];
       snapshot.forEach((docSnap) => {
-        jobs.push({ id: docSnap.id, ...docSnap.data() });
+        const weddingId = docSnap.id;
+        currentWeddingIds.add(weddingId);
+
+        if (!weddingJobListeners.has(weddingId)) {
+          const jobsQuery = query(
+            collection(db, "weddings", weddingId, "sendJobs"),
+            where("status", "==", "queued")
+          );
+          const unsub = onSnapshot(
+            jobsQuery,
+            (jobsSnap) => {
+              jobsSnap.forEach((jobSnap) => {
+                const key = `${weddingId}/${jobSnap.id}`;
+                if (!enqueuedJobKeys.has(key)) {
+                  enqueuedJobKeys.add(key);
+                  pendingJobQueue.push({
+                    weddingId,
+                    jobId: jobSnap.id,
+                    job: jobSnap.data()
+                  });
+                }
+              });
+              drainJobQueue();
+            },
+            (err) => console.error(`שגיאה בהאזנה למשימות של חתונה ${weddingId}:`, err.message)
+          );
+          weddingJobListeners.set(weddingId, unsub);
+          console.log(`📡 מאזין למשימות שליחה עבור חתונה: ${docSnap.data().title || weddingId}`);
+        }
       });
 
-      // מעבד את המשימה הוותיקה ביותר קודם
-      jobs.sort((a, b) => {
-        const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-        return tA - tB;
-      });
-
-      await processSendJob(jobs[0]);
+      // ניקוי מאזינים של חתונות שנמחקו
+      for (const [wId, unsub] of weddingJobListeners.entries()) {
+        if (!currentWeddingIds.has(wId)) {
+          unsub();
+          weddingJobListeners.delete(wId);
+        }
+      }
     },
     (error) => {
-      console.error("שגיאה בהאזנה למשימות שליחה מ-Firestore:", error.message);
+      console.error("שגיאה בהאזנה לרשימת החתונות:", error.message);
     }
   );
 }
 
-async function processSendJob(job) {
+async function drainJobQueue() {
+  if (isProcessingJob) return;
+  while (pendingJobQueue.length > 0) {
+    const nextItem = pendingJobQueue.shift();
+    await processSendJob(nextItem.weddingId, nextItem.jobId, nextItem.job);
+  }
+}
+
+async function processSendJob(weddingId, jobId, job) {
   isProcessingJob = true;
-  const jobRef = doc(db, "sendJobs", job.id);
+  const jobRef = doc(db, "weddings", weddingId, "sendJobs", jobId);
   const guestIds = Array.isArray(job.guestIds) ? job.guestIds : [];
   const baseUrl = (job.baseUrl || FALLBACK_SITE_URL).replace(/\/+$/, "");
   const template =
@@ -279,14 +310,14 @@ async function processSendJob(job) {
   const errors = [];
   let wasCancelled = false;
 
-  console.log(`\n🚀 מתחיל משימת שליחה אוטומטית (${guestIds.length} מוזמנים)...`);
-  await publishSenderStatus("sending", { activeJobId: job.id });
+  console.log(`\n🚀 מתחיל שליחה אוטומטית לחתונה [${weddingId}] (${guestIds.length} מוזמנים)...`);
+  await publishSenderStatus("sending", { activeJobId: `${weddingId}/${jobId}` });
 
-  // טעינת תמונת ההזמנה אם הופעלה שליחה עם תמונה
+  // טעינת תמונת ההזמנה של אותה חתונה אם סומנה שליחה עם תמונה
   let inviteMedia = null;
   if (job.includeImage) {
     try {
-      const mediaSnap = await getDoc(doc(db, "system", "inviteMedia"));
+      const mediaSnap = await getDoc(doc(db, "weddings", weddingId, "media", "inviteImage"));
       if (mediaSnap.exists()) {
         const m = mediaSnap.data();
         if (m.mimeType && m.base64) {
@@ -312,7 +343,6 @@ async function processSendJob(job) {
     });
 
     for (let i = 0; i < guestIds.length; i++) {
-      // בדיקה אם בעל החתונה לחץ "עצור שליחה" בלוח הניהול
       const freshJobSnap = await getDoc(jobRef);
       if (freshJobSnap.exists() && freshJobSnap.data().status === "cancelled") {
         console.log("⏹ השליחה נעצרה ידנית מלוח הניהול.");
@@ -321,7 +351,7 @@ async function processSendJob(job) {
       }
 
       const guestId = guestIds[i];
-      const guestRef = doc(db, "guests", guestId);
+      const guestRef = doc(db, "weddings", weddingId, "guests", guestId);
       const guestSnap = await getDoc(guestRef);
 
       if (!guestSnap.exists()) {
@@ -344,7 +374,7 @@ async function processSendJob(job) {
         const reason = "מספר טלפון לא תקין";
         errors.push({ guestId, name: guestName, phone: guest.phone || "", reason });
         console.warn(`  ✗ [${i + 1}/${guestIds.length}] ${guestName} — ${reason}`);
-        await updateDoc(guestRef, { lastSendError: reason });
+        await updateDoc(guestRef, { lastSendError: reason }).catch(() => {});
       } else {
         try {
           const numberId = await client.getNumberId(formattedPhone);
@@ -354,10 +384,10 @@ async function processSendJob(job) {
             const reason = "המספר לא רשום בוואטסאפ";
             errors.push({ guestId, name: guestName, phone: guest.phone || "", reason });
             console.warn(`  ✗ [${i + 1}/${guestIds.length}] ${guestName} (${guest.phone}) — ${reason}`);
-            await updateDoc(guestRef, { lastSendError: reason });
+            await updateDoc(guestRef, { lastSendError: reason }).catch(() => {});
           } else {
             const inviteToken = guest.inviteToken || guestId;
-            const personalLink = `${baseUrl}/?g=${encodeURIComponent(inviteToken)}`;
+            const personalLink = `${baseUrl}/?g=${encodeURIComponent(`${weddingId}.${inviteToken}`)}`;
             const message = template
               .replaceAll("{name}", guestName)
               .replaceAll("{link}", personalLink);
@@ -393,10 +423,8 @@ async function processSendJob(job) {
         updatedAt: serverTimestamp()
       });
 
-      // השהייה מבוקרת לפני המוזמן הבא (חוץ מהאחרון)
       if (i < guestIds.length - 1) {
-        const delay = randomDelayMs();
-        await sleep(delay);
+        await sleep(randomDelayMs());
       }
     }
 
@@ -410,7 +438,7 @@ async function processSendJob(job) {
         completedAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
-      console.log(`\n🎉 סבב השליחה הסתיים! נשלחו: ${sentCount}, נכשלו: ${failedCount}\n`);
+      console.log(`\n🎉 סבב השליחה לחתונה [${weddingId}] הסתיים! נשלחו: ${sentCount}, נכשלו: ${failedCount}\n`);
     }
   } catch (err) {
     console.error("שגיאה כללית במשימת השליחה:", err);
@@ -427,11 +455,11 @@ async function processSendJob(job) {
   }
 }
 
-// סגירה מסודרת כשסוגרים את החלון (Ctrl+C)
 async function shutdown() {
   console.log("\nמנתק את שולח הוואטסאפ...");
   if (heartbeatTimer) clearInterval(heartbeatTimer);
-  if (unsubscribeJobs) unsubscribeJobs();
+  if (unsubscribeWeddings) unsubscribeWeddings();
+  for (const unsub of weddingJobListeners.values()) unsub();
   await publishSenderStatus("offline", { activeJobId: null, qrDataUrl: "" });
   try {
     await client.destroy();

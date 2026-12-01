@@ -349,6 +349,7 @@
     const celebrationCanvas = document.getElementById("celebration-canvas");
 
     let currentGuestId = null;
+    let currentInviteDocRef = null;
     let currentGuest = null;
     let currentEventConfig = {
       badge: "הזמנה לחתונה",
@@ -659,7 +660,7 @@
       setLoadingState(true);
 
       try {
-        await updateDoc(doc(db, "invites", currentGuestId), {
+        await updateDoc(currentInviteDocRef, {
           status: selectedAttendance,
           adultsCount: finalAdults,
           childrenCount: finalChildren,
@@ -690,14 +691,27 @@
     async function loadGuestFromUrl() {
       setupCountdownAndCalendar(currentEventConfig);
       const params = new URLSearchParams(window.location.search);
-      const inviteToken = (params.get("g") || "").trim();
+      const rawG = (params.get("g") || "").trim();
+      const previewWeddingId = (params.get("w") || "").trim();
+
+      // פורמט רב-חתונות: ?g=<weddingId>.<inviteToken> (תומך גם בפורמט ישן ?g=<token>)
+      let weddingId = previewWeddingId;
+      let inviteToken = rawG;
+      if (rawG.includes(".")) {
+        const dotIdx = rawG.indexOf(".");
+        weddingId = rawG.slice(0, dotIdx).trim();
+        inviteToken = rawG.slice(dotIdx + 1).trim();
+      }
 
       try {
         if (!auth.currentUser) {
           await signInAnonymously(auth);
         }
 
-        const configPromise = getDoc(doc(db, "eventConfig", "main")).catch(() => null);
+        const configRef = weddingId
+          ? doc(db, "weddingPublic", weddingId)
+          : doc(db, "eventConfig", "main");
+        const configPromise = getDoc(configRef).catch(() => null);
 
         if (!inviteToken || inviteToken.length < 16) {
           const cfgSnap = await configPromise;
@@ -707,9 +721,13 @@
           return;
         }
 
+        currentInviteDocRef = weddingId
+          ? doc(db, "weddings", weddingId, "invites", inviteToken)
+          : doc(db, "invites", inviteToken);
+
         const [cfgSnap, snap] = await Promise.all([
           configPromise,
-          getDoc(doc(db, "invites", inviteToken))
+          getDoc(currentInviteDocRef)
         ]);
 
         if (cfgSnap?.exists()) {
