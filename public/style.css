@@ -1394,6 +1394,222 @@ textarea.form-control {
   flex: 1 1 240px;
 }
 
+/* ==========================================================================
+   AI Guest Importer Bot (admin.html)
+   ========================================================================== */
+
+.ai-bot-card {
+  position: relative;
+  border: 1.5px solid rgba(91, 115, 96, 0.28);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbf8 100%);
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, rgba(91, 115, 96, 0.14), rgba(184, 152, 106, 0.2));
+  color: var(--accent-primary-hover);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ai-dropzone {
+  position: relative;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  margin-bottom: 14px;
+}
+
+.ai-dropzone:hover,
+.ai-dropzone.is-dragover {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+
+.ai-dropzone-icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-dropzone-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.ai-dropzone-sub {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.ai-files-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ai-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.84rem;
+  max-width: 100%;
+}
+
+.ai-file-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+}
+
+.ai-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+  font-weight: 500;
+}
+
+.ai-file-remove {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--danger-soft);
+  color: var(--danger-color);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ai-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ai-prompt-row .form-control {
+  flex: 1 1 260px;
+}
+
+.ai-results-panel {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-strong);
+  animation: fadeSlideIn 0.25s ease-out;
+}
+
+.ai-bot-bubble {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--accent-primary-soft);
+  border: 1px solid rgba(91, 115, 96, 0.22);
+  color: var(--text-primary);
+  font-size: 0.94rem;
+  margin-bottom: 14px;
+}
+
+.ai-warnings-box {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  border: 1px solid rgba(180, 122, 31, 0.25);
+  color: #825610;
+  font-size: 0.84rem;
+  margin-bottom: 14px;
+}
+
+.ai-warnings-box ul {
+  margin-top: 4px;
+  padding-right: 18px;
+}
+
+.ai-extracted-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ai-extracted-row {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.ai-extracted-row.is-duplicate {
+  opacity: 0.72;
+  background: #f5f2ed;
+}
+
+.ai-extracted-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.ai-extracted-row .form-control {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  background: var(--bg-card);
+}
+
+.ai-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 639px) {
+  .ai-extracted-row {
+    grid-template-columns: auto 1fr;
+  }
+
+  .ai-extracted-row .ai-phone-field,
+  .ai-extracted-row .ai-row-status {
+    grid-column: 2;
+  }
+}
+
 /* WhatsApp Template Card */
 .template-header {
   display: flex;

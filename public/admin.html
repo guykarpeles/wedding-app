@@ -259,6 +259,78 @@
       </div>
     </section>
 
+    <!-- 2.5 בוט AI להוספת מוזמנים מקבצים, צילומי מסך וטקסט חופשי -->
+    <section class="card ai-bot-card" aria-labelledby="ai-bot-heading">
+      <div class="template-header">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h2 id="ai-bot-heading">בוט AI להוספת מוזמנים</h2>
+          <span class="ai-badge">✨ Gemini AI</span>
+        </div>
+        <button type="button" id="ai-clear-btn" class="btn btn-secondary btn-sm hidden">
+          ניקוי
+        </button>
+      </div>
+      <p class="template-tip">
+        העלה צילומי מסך (מוואטסאפ, מאנשי הקשר או מדף כתוב ביד), קובצי PDF, CSV, TXT או אנשי קשר (.vcf) — או פשוט הדבק צילום מסך עם <span class="code-chip">Ctrl+V</span> — והבוט יזהה ויחלץ אוטומטית את כל השמות והטלפונים לאישור שלך!
+      </p>
+
+      <div id="ai-feedback" class="alert hidden" role="status"></div>
+
+      <!-- אזור גרירה והעלאת קבצים -->
+      <div id="ai-dropzone" class="ai-dropzone" tabindex="0" role="button" aria-label="בחירת קבצים או צילומי מסך לניתוח AI">
+        <input
+          type="file"
+          id="ai-file-input"
+          class="sr-only"
+          multiple
+          accept="image/*,.pdf,.csv,.txt,.vcf"
+        >
+        <div class="ai-dropzone-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <div class="ai-dropzone-title">לחץ לבחירת קבצים / צילומי מסך, גרור לכאן או הדבק עם Ctrl+V</div>
+        <div class="ai-dropzone-sub">תומך בתמונות (PNG/JPG/WEBP), קבצי PDF, CSV, TXT ו-vCard (.vcf) עד 15MB לקובץ</div>
+      </div>
+
+      <!-- תצוגה מקדימה של קבצים שצורפו -->
+      <div id="ai-files-preview" class="ai-files-preview hidden"></div>
+
+      <!-- הוראה אופציונלית או טקסט חופשי לבוט -->
+      <div class="ai-prompt-row">
+        <input
+          type="text"
+          id="ai-prompt-input"
+          class="form-control"
+          placeholder="אופציונלי: הוראה לבוט או הדבקת טקסט חופשי (לדוגמה: 'חלץ רק את האנשים מהקבוצה')"
+          maxlength="2000"
+        >
+        <button type="button" id="ai-analyze-btn" class="btn btn-primary">
+          <span id="ai-analyze-btn-text">✨ נתח וחלץ מוזמנים</span>
+          <span id="ai-analyze-spinner" class="spinner hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- תוצאות החילוץ לאישור לפני שמירה למאגר -->
+      <div id="ai-results-panel" class="ai-results-panel hidden">
+        <div id="ai-bot-bubble" class="ai-bot-bubble"></div>
+        <div id="ai-warnings-box" class="ai-warnings-box hidden"></div>
+        <div id="ai-extracted-list" class="ai-extracted-list"></div>
+
+        <div class="ai-confirm-bar">
+          <button type="button" id="ai-add-selected-btn" class="btn btn-whatsapp">
+            ✓ הוסף את המוזמנים המסומנים למאגר
+          </button>
+          <button type="button" id="ai-discard-results-btn" class="btn btn-secondary btn-sm">
+            ביטול תוצאות
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- 3. תבנית הודעת הוואטסאפ + כפתור שליחה אוטומטית -->
     <section class="card" aria-labelledby="template-heading">
       <div class="template-header">
@@ -423,14 +495,14 @@
   </main>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import {
       getAuth,
       GoogleAuthProvider,
       signInWithPopup,
       signOut,
       onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       getFirestore,
       collection,
@@ -442,7 +514,13 @@
       doc,
       onSnapshot,
       serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import {
+      getAI,
+      getGenerativeModel,
+      GoogleAIBackend,
+      Schema
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
     const BOOTSTRAP_ADMIN_EMAIL = "guy.karpeles@gmail.com";
     const FALLBACK_SITE_URL = "https://weddinglastcall.web.app";
@@ -463,10 +541,48 @@
       appId: "1:367436323184:web:7f962b6d40b3cc8a57d7b5"
     };
 
-    // Initialize Firebase, Auth & Firestore
+    // Initialize Firebase, Auth, Firestore & AI Logic (Gemini 3.8 Flash)
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const ai = getAI(app, { backend: new GoogleAIBackend() });
+
+    const guestExtractionSchema = Schema.object({
+      properties: {
+        summary: Schema.string({
+          description: "משפט סיכום קצר וידידותי בעברית של מה שנמצא בקבצים"
+        }),
+        guests: Schema.array({
+          description: "רשימת כל המוזמנים שזוהו עם שם מלא ומספר טלפון",
+          items: Schema.object({
+            properties: {
+              fullName: Schema.string({
+                description: "שם מלא נקי של המוזמן (ללא תווים מיותרים או אימוג׳ים)"
+              }),
+              phone: Schema.string({
+                description: "מספר טלפון ישראלי תקין בפורמט 05X-XXXXXXX או 0X-XXXXXXX"
+              })
+            },
+            required: ["fullName", "phone"]
+          })
+        }),
+        warnings: Schema.array({
+          description: "הערות או שמות שחסר להם מספר טלפון או שהיו לא ברורים",
+          items: Schema.string()
+        })
+      },
+      required: ["summary", "guests", "warnings"]
+    });
+
+    const guestExtractorModel = getGenerativeModel(ai, {
+      model: "gemini-3.8-flash",
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: guestExtractionSchema
+      }
+    });
+
     const googleProvider = new GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: "select_account" });
 
@@ -561,10 +677,29 @@
     const adminManageFeedback = document.getElementById("admin-manage-feedback");
     const adminsListEl = document.getElementById("admins-list");
 
+    // AI Guest Importer Elements
+    const aiDropzone = document.getElementById("ai-dropzone");
+    const aiFileInput = document.getElementById("ai-file-input");
+    const aiFilesPreview = document.getElementById("ai-files-preview");
+    const aiPromptInput = document.getElementById("ai-prompt-input");
+    const aiAnalyzeBtn = document.getElementById("ai-analyze-btn");
+    const aiAnalyzeBtnText = document.getElementById("ai-analyze-btn-text");
+    const aiAnalyzeSpinner = document.getElementById("ai-analyze-spinner");
+    const aiClearBtn = document.getElementById("ai-clear-btn");
+    const aiFeedback = document.getElementById("ai-feedback");
+    const aiResultsPanel = document.getElementById("ai-results-panel");
+    const aiBotBubble = document.getElementById("ai-bot-bubble");
+    const aiWarningsBox = document.getElementById("ai-warnings-box");
+    const aiExtractedList = document.getElementById("ai-extracted-list");
+    const aiAddSelectedBtn = document.getElementById("ai-add-selected-btn");
+    const aiDiscardResultsBtn = document.getElementById("ai-discard-results-btn");
+
     // App State
     let rawGuests = [];
     let invitesByToken = new Map();
     let allGuests = [];
+    let aiAttachedFiles = []; // [{ id, file, previewDataUrl }]
+    let aiExtractedCandidates = []; // [{ fullName, phone, selected, isDuplicate }]
     let unsubscribeGuests = null;
     let unsubscribeInvites = null;
     let unsubscribeSenderStatus = null;
@@ -799,6 +934,445 @@
       } finally {
         bulkImportBtn.disabled = false;
         bulkImportBtn.textContent = "ייבוא כל הרשימה למאגר";
+      }
+    });
+
+    // =========================================================================
+    // בוט AI להוספת מוזמנים מקבצים, צילומי מסך וטקסט חופשי (Firebase AI Logic)
+    // =========================================================================
+
+    const MAX_AI_FILE_BYTES = 15 * 1024 * 1024; // 15MB
+    const MAX_AI_FILES = 6;
+
+    function isTextFile(file) {
+      const name = (file.name || "").toLowerCase();
+      return (
+        file.type.startsWith("text/") ||
+        name.endsWith(".csv") ||
+        name.endsWith(".txt") ||
+        name.endsWith(".vcf")
+      );
+    }
+
+    function isSupportedAiFile(file) {
+      const name = (file.name || "").toLowerCase();
+      return (
+        file.type.startsWith("image/") ||
+        file.type === "application/pdf" ||
+        name.endsWith(".pdf") ||
+        isTextFile(file)
+      );
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("קריאת הקובץ נכשלה"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addAiFiles(fileList) {
+      aiFeedback.classList.add("hidden");
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        if (aiAttachedFiles.length >= MAX_AI_FILES) {
+          showFeedback(aiFeedback, `ניתן לצרף עד ${MAX_AI_FILES} קבצים בבת אחת.`, true);
+          break;
+        }
+        if (!isSupportedAiFile(file)) {
+          showFeedback(
+            aiFeedback,
+            `הקובץ "${file.name}" אינו נתמך. ניתן להעלות תמונות, צילומי מסך, PDF, CSV, TXT או VCF.`,
+            true
+          );
+          continue;
+        }
+        if (file.size > MAX_AI_FILE_BYTES) {
+          showFeedback(aiFeedback, `הקובץ "${file.name}" גדול מ-15MB. אנא העלו קובץ קטן יותר.`, true);
+          continue;
+        }
+
+        let previewDataUrl = "";
+        if (file.type.startsWith("image/")) {
+          try {
+            previewDataUrl = await readFileAsDataUrl(file);
+          } catch {
+            previewDataUrl = "";
+          }
+        }
+
+        aiAttachedFiles.push({
+          id: generateSecureToken().slice(0, 12),
+          file,
+          previewDataUrl
+        });
+      }
+
+      renderAiFilesPreview();
+    }
+
+    function renderAiFilesPreview() {
+      aiFilesPreview.innerHTML = "";
+      const hasFiles = aiAttachedFiles.length > 0;
+      aiFilesPreview.classList.toggle("hidden", !hasFiles);
+      aiClearBtn.classList.toggle("hidden", !hasFiles && !aiPromptInput.value.trim() && aiExtractedCandidates.length === 0);
+
+      aiAttachedFiles.forEach((item) => {
+        const chip = document.createElement("div");
+        chip.className = "ai-file-chip";
+
+        if (item.previewDataUrl) {
+          const img = document.createElement("img");
+          img.className = "ai-file-thumb";
+          img.src = item.previewDataUrl;
+          img.alt = item.file.name || "צילום מסך";
+          chip.appendChild(img);
+        }
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "ai-file-name";
+        nameSpan.textContent = item.file.name || "צילום מסך מהלוח";
+        chip.appendChild(nameSpan);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "ai-file-remove";
+        removeBtn.setAttribute("aria-label", "הסר קובץ");
+        removeBtn.textContent = "×";
+        removeBtn.addEventListener("click", () => {
+          aiAttachedFiles = aiAttachedFiles.filter((f) => f.id !== item.id);
+          renderAiFilesPreview();
+        });
+        chip.appendChild(removeBtn);
+
+        aiFilesPreview.appendChild(chip);
+      });
+    }
+
+    aiDropzone.addEventListener("click", () => aiFileInput.click());
+    aiDropzone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        aiFileInput.click();
+      }
+    });
+
+    aiFileInput.addEventListener("change", async () => {
+      await addAiFiles(aiFileInput.files);
+      aiFileInput.value = "";
+    });
+
+    aiDropzone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      aiDropzone.classList.add("is-dragover");
+    });
+
+    aiDropzone.addEventListener("dragleave", () => {
+      aiDropzone.classList.remove("is-dragover");
+    });
+
+    aiDropzone.addEventListener("drop", async (event) => {
+      event.preventDefault();
+      aiDropzone.classList.remove("is-dragover");
+      if (event.dataTransfer?.files?.length) {
+        await addAiFiles(event.dataTransfer.files);
+      }
+    });
+
+    // תמיכה בהדבקת צילום מסך ישירות עם Ctrl+V כשהלוח פתוח
+    window.addEventListener("paste", async (event) => {
+      if (adminDashboard.classList.contains("hidden")) return;
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      const pastedImages = [];
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const blob = item.getAsFile();
+          if (blob) {
+            const ext = (blob.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "");
+            const namedFile = new File([blob], `screenshot-${Date.now()}.${ext}`, { type: blob.type });
+            pastedImages.push(namedFile);
+          }
+        }
+      }
+      if (pastedImages.length > 0) {
+        await addAiFiles(pastedImages);
+        showFeedback(aiFeedback, `הודבק צילום מסך מהלוח! לחץ על "נתח וחלץ מוזמנים" כדי להפעיל את הבוט.`, false);
+      }
+    });
+
+    function clearAiWorkspace() {
+      aiAttachedFiles = [];
+      aiExtractedCandidates = [];
+      aiPromptInput.value = "";
+      aiFeedback.classList.add("hidden");
+      aiResultsPanel.classList.add("hidden");
+      renderAiFilesPreview();
+    }
+
+    aiClearBtn.addEventListener("click", clearAiWorkspace);
+    aiDiscardResultsBtn.addEventListener("click", () => {
+      aiExtractedCandidates = [];
+      aiResultsPanel.classList.add("hidden");
+      renderAiFilesPreview();
+    });
+
+    function setAiLoading(loading) {
+      aiAnalyzeBtn.disabled = loading;
+      aiAnalyzeBtnText.textContent = loading ? "הבוט מנתח את הקבצים..." : "✨ נתח וחלץ מוזמנים";
+      aiAnalyzeSpinner.classList.toggle("hidden", !loading);
+    }
+
+    function normalizeExtractedPhoneDisplay(rawPhone) {
+      const digits = normalizePhoneDigits(rawPhone);
+      let local = digits;
+      if (local.startsWith("00972")) local = "0" + local.slice(5);
+      else if (local.startsWith("972")) local = "0" + local.slice(3);
+      if (/^05\d{8}$/.test(local)) {
+        return `${local.slice(0, 3)}-${local.slice(3)}`;
+      }
+      if (/^0[23489]\d{7}$/.test(local)) {
+        return `${local.slice(0, 2)}-${local.slice(2)}`;
+      }
+      return String(rawPhone || "").trim();
+    }
+
+    function updateAiConfirmButtonLabel() {
+      const count = aiExtractedCandidates.filter((c) => c.selected).length;
+      aiAddSelectedBtn.textContent = `✓ הוסף ${count} מוזמנים מסומנים למאגר`;
+      aiAddSelectedBtn.disabled = count === 0;
+    }
+
+    function renderAiExtractedResults(summary, warnings) {
+      aiBotBubble.textContent = summary || `הבוט זיהה ${aiExtractedCandidates.length} מוזמנים.`;
+
+      if (Array.isArray(warnings) && warnings.length > 0) {
+        aiWarningsBox.innerHTML = "";
+        const title = document.createElement("strong");
+        title.textContent = "הערות מהבוט:";
+        const ul = document.createElement("ul");
+        warnings.forEach((w) => {
+          const li = document.createElement("li");
+          li.textContent = w;
+          ul.appendChild(li);
+        });
+        aiWarningsBox.append(title, ul);
+        aiWarningsBox.classList.remove("hidden");
+      } else {
+        aiWarningsBox.classList.add("hidden");
+      }
+
+      aiExtractedList.innerHTML = "";
+
+      if (aiExtractedCandidates.length === 0) {
+        const emptyMsg = document.createElement("p");
+        emptyMsg.className = "field-hint";
+        emptyMsg.textContent = "לא נמצאו מוזמנים עם שם ומספר טלפון בקבצים שצורפו.";
+        aiExtractedList.appendChild(emptyMsg);
+      } else {
+        aiExtractedCandidates.forEach((candidate) => {
+          const row = document.createElement("div");
+          row.className = candidate.isDuplicate
+            ? "ai-extracted-row is-duplicate"
+            : "ai-extracted-row";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = candidate.selected;
+          checkbox.addEventListener("change", () => {
+            candidate.selected = checkbox.checked;
+            updateAiConfirmButtonLabel();
+          });
+
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.className = "form-control";
+          nameInput.value = candidate.fullName;
+          nameInput.placeholder = "שם מלא";
+          nameInput.maxLength = 100;
+          nameInput.addEventListener("input", () => {
+            candidate.fullName = nameInput.value.trim();
+          });
+
+          const phoneInput = document.createElement("input");
+          phoneInput.type = "tel";
+          phoneInput.className = "form-control ai-phone-field";
+          phoneInput.dir = "ltr";
+          phoneInput.value = candidate.phone;
+          phoneInput.placeholder = "050-1234567";
+          phoneInput.maxLength = 20;
+
+          const statusBadge = document.createElement("span");
+          statusBadge.className = "ai-row-status status-badge";
+
+          const refreshRowBadge = () => {
+            const validPhone = isValidIsraeliPhone(candidate.phone);
+            const isDup = allGuests.some(
+              (g) => formatPhoneForWhatsApp(g.phone) === formatPhoneForWhatsApp(candidate.phone)
+            );
+            candidate.isDuplicate = isDup;
+            row.classList.toggle("is-duplicate", isDup);
+            if (isDup) {
+              statusBadge.className = "ai-row-status status-badge status-pending";
+              statusBadge.textContent = "כבר במאגר";
+            } else if (!validPhone) {
+              statusBadge.className = "ai-row-status status-badge status-declined";
+              statusBadge.textContent = "בדוק מספר";
+            } else {
+              statusBadge.className = "ai-row-status status-badge status-attending";
+              statusBadge.textContent = "מוכן להוספה";
+            }
+          };
+
+          phoneInput.addEventListener("input", () => {
+            candidate.phone = phoneInput.value.trim();
+            refreshRowBadge();
+          });
+
+          refreshRowBadge();
+          row.append(checkbox, nameInput, phoneInput, statusBadge);
+          aiExtractedList.appendChild(row);
+        });
+      }
+
+      updateAiConfirmButtonLabel();
+      aiResultsPanel.classList.remove("hidden");
+      aiClearBtn.classList.remove("hidden");
+    }
+
+    aiAnalyzeBtn.addEventListener("click", async () => {
+      aiFeedback.classList.add("hidden");
+      const userPrompt = aiPromptInput.value.trim();
+
+      if (aiAttachedFiles.length === 0 && !userPrompt) {
+        showFeedback(aiFeedback, "אנא העלו לפחות קובץ/צילום מסך אחד או כתבו טקסט לניתוח.", true);
+        return;
+      }
+
+      setAiLoading(true);
+
+      try {
+        const systemInstruction =
+          "אתה עוזר חכם לניהול רשימת מוזמנים לחתונה בישראל. " +
+          "חלץ את כל האנשים (שם מלא ומספר טלפון) מתוך הקבצים, צילומי המסך, טבלאות האקסל/CSV, קובצי אנשי הקשר או הטקסט החופשי. " +
+          "המר מספרי טלפון ישראליים לפורמט נקי (לדוגמה: 050-1234567 או 03-1234567; אם מופיע +972 החלף ל-0). " +
+          "נקה אימוג׳ים ותווים מיותרים מהשמות, אל תמציא מספרי טלפון שלא מופיעים, ואם יש שם בלי טלפון ציין אותו ב-warnings במקום להוסיף אותו עם טלפון ריק. " +
+          "השב בעברית טבעית לפי סכימת ה-JSON.";
+
+        const parts = [{ text: systemInstruction }];
+
+        if (userPrompt) {
+          parts.push({ text: `הוראות או טקסט מהמשתמש:\n${userPrompt}` });
+        }
+
+        for (const item of aiAttachedFiles) {
+          if (isTextFile(item.file)) {
+            const textContent = await item.file.text();
+            parts.push({
+              text: `תוכן הקובץ "${item.file.name}":\n${textContent.slice(0, 60000)}`
+            });
+          } else {
+            const dataUrl = item.previewDataUrl || (await readFileAsDataUrl(item.file));
+            const base64Data = dataUrl.split(",")[1];
+            const mimeType =
+              item.file.type ||
+              (item.file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/png");
+            parts.push({
+              inlineData: {
+                data: base64Data,
+                mimeType
+              }
+            });
+          }
+        }
+
+        const result = await guestExtractorModel.generateContent(parts);
+        const rawJson = result.response.text();
+        const parsed = JSON.parse(rawJson);
+
+        const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
+        const seenInBatch = new Set();
+
+        aiExtractedCandidates = [];
+        for (const entry of parsed.guests || []) {
+          const cleanName = String(entry.fullName || "").trim();
+          const cleanPhone = normalizeExtractedPhoneDisplay(entry.phone || "");
+          if (!cleanName && !cleanPhone) continue;
+
+          const norm = formatPhoneForWhatsApp(cleanPhone);
+          if (norm && seenInBatch.has(norm)) continue;
+          if (norm) seenInBatch.add(norm);
+
+          const isDuplicate = Boolean(norm && existingPhones.has(norm));
+          const isValid = cleanName.length >= 2 && isValidIsraeliPhone(cleanPhone);
+
+          aiExtractedCandidates.push({
+            fullName: cleanName,
+            phone: cleanPhone,
+            isDuplicate,
+            selected: isValid && !isDuplicate
+          });
+        }
+
+        renderAiExtractedResults(parsed.summary, parsed.warnings || []);
+      } catch (error) {
+        console.error("AI extraction error:", error);
+        const msg = String(error?.message || "");
+        if (msg.includes("403") || msg.includes("PERMISSION_DENIED") || msg.includes("API has not been used")) {
+          showFeedback(
+            aiFeedback,
+            "שירות Firebase AI Logic עדיין לא הופעל בפרויקט (יש לאשר את תנאי השימוש של Gemini ב-Firebase ולאתחל AI Logic).",
+            true
+          );
+        } else {
+          showFeedback(aiFeedback, `אירעה שגיאה בניתוח הקבצים: ${msg || "נסו שוב בעוד רגע."}`, true);
+        }
+      } finally {
+        setAiLoading(false);
+      }
+    });
+
+    aiAddSelectedBtn.addEventListener("click", async () => {
+      aiFeedback.classList.add("hidden");
+      const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
+      const toCreate = [];
+      let skipped = 0;
+
+      for (const candidate of aiExtractedCandidates) {
+        if (!candidate.selected) continue;
+        const name = candidate.fullName.trim();
+        const phone = candidate.phone.trim();
+        const norm = formatPhoneForWhatsApp(phone);
+
+        if (name.length < 2 || !isValidIsraeliPhone(phone) || existingPhones.has(norm)) {
+          skipped += 1;
+          continue;
+        }
+        existingPhones.add(norm);
+        toCreate.push({ name, phone });
+      }
+
+      if (toCreate.length === 0) {
+        showFeedback(aiFeedback, "לא נבחרו מוזמנים חדשים תקינים להוספה (בדקו שכל מספר תקין ולא כפול).", true);
+        return;
+      }
+
+      aiAddSelectedBtn.disabled = true;
+      aiAddSelectedBtn.textContent = `מוסיף ${toCreate.length} מוזמנים למאגר...`;
+
+      try {
+        await Promise.all(toCreate.map((item) => createGuestRecord(item.name, item.phone)));
+        const skippedNote = skipped > 0 ? ` (${skipped} דולגו כי היו כפולים או לא תקינים)` : "";
+        clearAiWorkspace();
+        showFeedback(aiFeedback, `מעולה! הבוט הוסיף ${toCreate.length} מוזמנים למאגר בהצלחה${skippedNote}!`, false);
+      } catch (error) {
+        console.error("AI batch save error:", error);
+        showFeedback(aiFeedback, "אירעה שגיאה בשמירת המוזמנים למאגר. אנא נסו שוב.", true);
+        updateAiConfirmButtonLabel();
       }
     });
 
