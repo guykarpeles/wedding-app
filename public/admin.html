@@ -1101,6 +1101,8 @@
 
       if (accessibleWeddings.length === 0) {
         if (isSuperAdminUser) {
+          authOverlay.classList.add("hidden");
+          adminDashboard.classList.remove("hidden");
           weddingWorkspace.classList.add("hidden");
           noWeddingsPanel.classList.remove("hidden");
           activeWeddingHeading.textContent = "ניהול חתונות";
