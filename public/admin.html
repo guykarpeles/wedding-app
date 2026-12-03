@@ -7,8 +7,8 @@
   <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@300;400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
 </head>
 <body>
   <!-- ================================================================
@@ -61,6 +61,7 @@
        ================================================================ -->
   <div id="new-wedding-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="new-wedding-title">
     <div class="modal-card">
+      <div class="sheet-grabber-zone" aria-hidden="true"><span class="sheet-grabber"></span></div>
       <div class="modal-header">
         <h2 id="new-wedding-title">יצירת חתונה חדשה</h2>
         <button type="button" id="new-wedding-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
@@ -110,6 +111,7 @@
        ================================================================ -->
   <div id="edit-guest-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="edit-guest-title">
     <div class="modal-card">
+      <div class="sheet-grabber-zone" aria-hidden="true"><span class="sheet-grabber"></span></div>
       <div class="modal-header">
         <h2 id="edit-guest-title">עריכת פרטי מוזמן</h2>
         <button type="button" id="edit-guest-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
@@ -160,6 +162,7 @@
        ================================================================ -->
   <div id="categories-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="categories-modal-title">
     <div class="modal-card modal-card-wide">
+      <div class="sheet-grabber-zone" aria-hidden="true"><span class="sheet-grabber"></span></div>
       <div class="modal-header">
         <h2 id="categories-modal-title">🏷️ ניהול קטגוריות מוזמנים</h2>
         <button type="button" id="categories-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
@@ -207,6 +210,7 @@
        ================================================================ -->
   <div id="batch-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="batch-title">
     <div class="modal-card">
+      <div class="sheet-grabber-zone" aria-hidden="true"><span class="sheet-grabber"></span></div>
       <div class="modal-header">
         <h2 id="batch-title">שליחת הזמנות בוואטסאפ</h2>
         <button type="button" id="batch-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
@@ -256,10 +260,10 @@
        לוח הניהול הראשי (רב-חתונות)
        ================================================================ -->
   <main id="admin-dashboard" class="admin-wrapper hidden">
-    <header class="studio-topbar">
-      <div>
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <span class="studio-brand-kicker" style="margin-bottom: 0;">WEDDING STUDIO</span>
+    <header id="studio-topbar" class="studio-topbar">
+      <div class="studio-topbar-title">
+        <div class="studio-brand-row">
+          <span class="studio-brand-kicker">WEDDING STUDIO</span>
           <span id="super-admin-badge" class="super-admin-badge hidden">מנהל מערכת</span>
           <span id="rsvp-locked-badge" class="status-badge status-declined hidden">🔒 אישורי ההגעה נעולים</span>
         </div>
@@ -271,6 +275,9 @@
       </div>
 
       <div class="admin-header-actions">
+        <button type="button" id="theme-toggle-btn" class="btn btn-secondary btn-icon" aria-label="החלף מצב בהיר או כהה" title="מצב בהיר / כהה">
+          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+        </button>
         <span id="admin-user-email" class="admin-user-chip"></span>
         <button type="button" id="signout-btn" class="btn btn-secondary btn-sm">התנתקות</button>
       </div>
@@ -328,25 +335,28 @@
         </article>
       </section>
 
-      <!-- לשוניות ניווט -->
-      <nav class="studio-tabs" role="tablist" aria-label="אזורי ניהול">
-        <button type="button" class="studio-tab is-active" data-tab="guests" role="tab" aria-selected="true">
-          מאגר מוזמנים
-        </button>
-        <button type="button" class="studio-tab" data-tab="ai" role="tab" aria-selected="false">
-          ✨ בוט AI להוספה
-        </button>
-        <button type="button" class="studio-tab" data-tab="whatsapp" role="tab" aria-selected="false">
-          <span>שליחת וואטסאפ ותמונה</span>
-          <span id="wa-tab-dot" class="tab-dot hidden" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="studio-tab" data-tab="invite" role="tab" aria-selected="false">
-          פרטי ההזמנה
-        </button>
-        <button type="button" id="admins-tab-btn" class="studio-tab hidden" data-tab="admins" role="tab" aria-selected="false">
-          הרשאות לחתונה זו
-        </button>
-      </nav>
+      <!-- לשוניות ניווט (Apple Segmented Control עם מחוון קפיצי) -->
+      <div class="studio-tabs-wrap">
+        <nav class="studio-tabs" role="tablist" aria-label="אזורי ניהול">
+          <div id="studio-tab-thumb" class="studio-tab-thumb" aria-hidden="true"></div>
+          <button type="button" class="studio-tab is-active" data-tab="guests" role="tab" aria-selected="true">
+            מאגר מוזמנים
+          </button>
+          <button type="button" class="studio-tab" data-tab="ai" role="tab" aria-selected="false">
+            ✨ בוט AI להוספה
+          </button>
+          <button type="button" class="studio-tab" data-tab="whatsapp" role="tab" aria-selected="false">
+            <span>שליחת וואטסאפ ותמונה</span>
+            <span id="wa-tab-dot" class="tab-dot hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="studio-tab" data-tab="invite" role="tab" aria-selected="false">
+            פרטי ההזמנה
+          </button>
+          <button type="button" id="admins-tab-btn" class="studio-tab hidden" data-tab="admins" role="tab" aria-selected="false">
+            הרשאות לחתונה זו
+          </button>
+        </nav>
+      </div>
 
       <!-- טאב 1: הוספת מוזמנים -->
       <div id="tab-panel-guests" class="tab-panel">

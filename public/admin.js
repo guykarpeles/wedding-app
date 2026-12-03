@@ -110,6 +110,9 @@ const authSwitchAccountBtn = document.getElementById("auth-switch-account-btn");
 
 // Dashboard & Wedding Switcher Elements
 const adminDashboard = document.getElementById("admin-dashboard");
+const studioTopbar = document.getElementById("studio-topbar");
+const themeToggleBtn = document.getElementById("theme-toggle-btn");
+const themeToggleIcon = document.getElementById("theme-toggle-icon");
 const superAdminBadge = document.getElementById("super-admin-badge");
 const rsvpLockedBadge = document.getElementById("rsvp-locked-badge");
 const activeWeddingHeading = document.getElementById("active-wedding-heading");
@@ -168,6 +171,7 @@ const openCategoriesBtn = document.getElementById("open-categories-btn");
 const tableManageCategoriesBtn = document.getElementById("table-manage-categories-btn");
 
 // Studio Tabs
+const studioTabThumb = document.getElementById("studio-tab-thumb");
 const studioTabButtons = document.querySelectorAll(".studio-tab");
 const tabPanels = {
   guests: document.getElementById("tab-panel-guests"),
@@ -349,6 +353,347 @@ let unsubscribeJobs = null;
 let senderCheckInterval = null;
 
 // =========================================================================
+// מנוע אינטראקציה פיזיקלי (Apple Fluid Interfaces: Springs, 1:1 Drag, Momentum)
+// =========================================================================
+
+const THEME_STORAGE_KEY = "wedding_studio_theme";
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function prefersReducedMotion() {
+  return reducedMotionQuery.matches;
+}
+
+function triggerHaptic(durationMs = 8) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(durationMs);
+    }
+  } catch {}
+}
+
+// Apple exact rubber-banding (§9)
+function appleRubberband(overshoot, dimension, constant = 0.55) {
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+}
+
+// Apple exact exponential momentum projection (§6)
+function appleProject(initialVelocityPxPerSec, decelerationRate = 0.992) {
+  return (initialVelocityPxPerSec / 1000) * decelerationRate / (1 - decelerationRate);
+}
+
+// Interruptible, velocity-carrying 1D Spring (WWDC 2018 damping + response parameterization)
+function createSpringDriver(initialValue = 0) {
+  const state = { value: initialValue, velocity: 0, rafId: null };
+
+  return {
+    get value() { return state.value; },
+    get velocity() { return state.velocity; },
+    stop() {
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+    },
+    setImmediate(val) {
+      this.stop();
+      state.value = val;
+      state.velocity = 0;
+    },
+    animateTo(target, { damping = 1.0, response = 0.34, velocity, onUpdate, onComplete } = {}) {
+      this.stop();
+      if (typeof velocity === "number" && Number.isFinite(velocity)) {
+        state.velocity = velocity;
+      }
+      if (prefersReducedMotion()) {
+        state.value = target;
+        state.velocity = 0;
+        if (onUpdate) onUpdate(target);
+        if (onComplete) onComplete();
+        return;
+      }
+
+      const omega = (2 * Math.PI) / Math.max(0.08, response);
+      const stiffness = omega * omega;
+      const dampingCoeff = 2 * damping * omega;
+      let lastTime = performance.now();
+
+      const tick = (now) => {
+        const dt = Math.min((now - lastTime) / 1000, 0.032);
+        lastTime = now;
+        const subDt = dt / 2;
+        for (let i = 0; i < 2; i++) {
+          const displacement = state.value - target;
+          const force = -stiffness * displacement - dampingCoeff * state.velocity;
+          state.velocity += force * subDt;
+          state.value += state.velocity * subDt;
+        }
+        if (onUpdate) onUpdate(state.value);
+
+        if (Math.abs(state.value - target) < 0.15 && Math.abs(state.velocity) < 0.6) {
+          state.value = target;
+          state.velocity = 0;
+          state.rafId = null;
+          if (onUpdate) onUpdate(target);
+          if (onComplete) onComplete();
+          return;
+        }
+        state.rafId = requestAnimationFrame(tick);
+      };
+
+      state.rafId = requestAnimationFrame(tick);
+    }
+  };
+}
+
+// Adaptive Light / Dark Mode Toggle (§14 smooth transition, §16 Craft)
+function applyStudioTheme(mode) {
+  const root = document.documentElement;
+  if (mode === "dark" || mode === "light") {
+    root.setAttribute("data-theme", mode);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+  const isDark =
+    mode === "dark" ||
+    (!mode && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  if (themeToggleIcon) themeToggleIcon.textContent = isDark ? "☀️" : "🌙";
+  if (themeToggleBtn) {
+    themeToggleBtn.setAttribute("aria-label", isDark ? "מעבר למצב בהיר" : "מעבר למצב כהה");
+  }
+}
+
+try {
+  applyStudioTheme(localStorage.getItem(THEME_STORAGE_KEY) || "");
+} catch {
+  applyStudioTheme("");
+}
+
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const currentlyDark =
+      document.documentElement.getAttribute("data-theme") === "dark" ||
+      (!document.documentElement.getAttribute("data-theme") &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const nextTheme = currentlyDark ? "light" : "dark";
+    applyStudioTheme(nextTheme);
+    try { localStorage.setItem(THEME_STORAGE_KEY, nextTheme); } catch {}
+    triggerHaptic(6);
+  });
+}
+
+// Scroll-aware translucent top chrome (§12 Scroll edge effects, not hard dividers)
+function updateTopbarScrollState() {
+  if (!studioTopbar) return;
+  studioTopbar.classList.toggle("is-scrolled", window.scrollY > 8);
+}
+window.addEventListener("scroll", updateTopbarScrollState, { passive: true });
+updateTopbarScrollState();
+
+// Interruptible Spring-Driven Segmented Control Thumb (§3, §4)
+const tabThumbXSpring = createSpringDriver(0);
+const tabThumbWSpring = createSpringDriver(0);
+let tabThumbInitialized = false;
+
+function updateStudioTabThumb(immediate = false) {
+  if (!studioTabThumb) return;
+  const activeBtn = document.querySelector(".studio-tab.is-active");
+  if (!activeBtn || activeBtn.offsetWidth === 0) return;
+
+  const targetX = activeBtn.offsetLeft;
+  const targetW = activeBtn.offsetWidth;
+
+  const paintThumb = () => {
+    studioTabThumb.style.transform = `translate3d(${tabThumbXSpring.value}px, 0, 0)`;
+    studioTabThumb.style.width = `${Math.max(0, tabThumbWSpring.value)}px`;
+    studioTabThumb.style.opacity = "1";
+  };
+
+  if (immediate || !tabThumbInitialized || prefersReducedMotion()) {
+    tabThumbXSpring.setImmediate(targetX);
+    tabThumbWSpring.setImmediate(targetW);
+    tabThumbInitialized = true;
+    paintThumb();
+    return;
+  }
+
+  tabThumbXSpring.animateTo(targetX, { damping: 1.0, response: 0.3, onUpdate: paintThumb });
+  tabThumbWSpring.animateTo(targetW, { damping: 1.0, response: 0.3, onUpdate: paintThumb });
+}
+
+window.addEventListener("resize", () => updateStudioTabThumb(true), { passive: true });
+document.fonts?.ready?.then(() => updateStudioTabThumb(true));
+
+// Interactive 1:1 Gesture-Driven Modal Sheets (§2, §3, §4, §5, §6, §7, §9, §12)
+const fluidModalControllers = new Map();
+
+function syncModalBodyClass() {
+  const anyOpen = Array.from(fluidModalControllers.values()).some((c) => c.isOpen);
+  document.body.classList.toggle("has-active-modal", anyOpen);
+}
+
+function registerFluidModal(overlayEl, onAfterClose) {
+  if (!overlayEl) return null;
+  const card = overlayEl.querySelector(".modal-card");
+  const grabber = overlayEl.querySelector(".sheet-grabber-zone");
+  const ySpring = createSpringDriver(28);
+  const scaleSpring = createSpringDriver(0.96);
+  let isOpen = false;
+  let isDragging = false;
+  let pointerId = null;
+  let startClientY = 0;
+  let startPresentationY = 0;
+  let history = [];
+
+  const renderCard = () => {
+    if (!card) return;
+    const y = ySpring.value;
+    const s = scaleSpring.value;
+    card.style.transform = `translate3d(0, ${y}px, 0) scale(${s})`;
+    const dismissRatio = Math.max(0, Math.min(1, y / 260));
+    overlayEl.style.opacity = String(Math.max(0.08, 1 - dismissRatio * 0.85));
+  };
+
+  const controller = {
+    get isOpen() { return isOpen; },
+    open() {
+      isOpen = true;
+      overlayEl.classList.remove("hidden");
+      syncModalBodyClass();
+      if (prefersReducedMotion()) {
+        ySpring.setImmediate(0);
+        scaleSpring.setImmediate(1);
+        if (card) card.style.transform = "";
+        overlayEl.style.opacity = "1";
+        return;
+      }
+      if (ySpring.value < 1 && scaleSpring.value > 0.99) {
+        ySpring.setImmediate(28);
+        scaleSpring.setImmediate(0.965);
+      }
+      renderCard();
+      ySpring.animateTo(0, { damping: 1.0, response: 0.34, onUpdate: renderCard });
+      scaleSpring.animateTo(1, { damping: 1.0, response: 0.34, onUpdate: renderCard });
+    },
+    close(releaseVelocity = 0) {
+      if (!isOpen && overlayEl.classList.contains("hidden")) return;
+      isOpen = false;
+      syncModalBodyClass();
+      if (prefersReducedMotion()) {
+        overlayEl.classList.add("hidden");
+        if (onAfterClose) onAfterClose();
+        return;
+      }
+      const exitY = Math.max(220, (card?.offsetHeight || 360) * 0.65);
+      ySpring.animateTo(exitY, {
+        damping: 1.0,
+        response: 0.28,
+        velocity: Math.max(0, releaseVelocity),
+        onUpdate: renderCard,
+        onComplete: () => {
+          if (!isOpen) {
+            overlayEl.classList.add("hidden");
+            overlayEl.style.opacity = "";
+            if (card) card.style.transform = "";
+            ySpring.setImmediate(28);
+            scaleSpring.setImmediate(0.965);
+            if (onAfterClose) onAfterClose();
+          }
+        }
+      });
+      scaleSpring.animateTo(0.96, { damping: 1.0, response: 0.28, onUpdate: renderCard });
+    }
+  };
+
+  if (grabber && card) {
+    grabber.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      // Interrupt any in-flight spring from its LIVE presentation value (§3)
+      ySpring.stop();
+      scaleSpring.stop();
+      isOpen = true;
+      syncModalBodyClass();
+      isDragging = true;
+      pointerId = e.pointerId;
+      startClientY = e.clientY;
+      startPresentationY = ySpring.value;
+      history = [{ y: e.clientY, t: performance.now() }];
+      try { grabber.setPointerCapture(pointerId); } catch {}
+    });
+
+    grabber.addEventListener("pointermove", (e) => {
+      if (!isDragging || e.pointerId !== pointerId) return;
+      const now = performance.now();
+      history.push({ y: e.clientY, t: now });
+      while (history.length > 5 && now - history[0].t > 120) history.shift();
+
+      const rawY = startPresentationY + (e.clientY - startClientY);
+      const boundedY = rawY < 0
+        ? appleRubberband(rawY, Math.max(260, card.offsetHeight || 360), 0.55)
+        : rawY;
+      ySpring.setImmediate(boundedY);
+      scaleSpring.setImmediate(1);
+      renderCard();
+    });
+
+    const finishDrag = (e) => {
+      if (!isDragging || e.pointerId !== pointerId) return;
+      isDragging = false;
+      try { grabber.releasePointerCapture(pointerId); } catch {}
+      pointerId = null;
+
+      let velocityPxPerSec = 0;
+      if (history.length >= 2) {
+        const first = history[0];
+        const last = history[history.length - 1];
+        const dt = (last.t - first.t) / 1000;
+        if (dt > 0.005) velocityPxPerSec = (last.y - first.y) / dt;
+      }
+
+      const currentY = ySpring.value;
+      const projectedY = currentY + appleProject(velocityPxPerSec, 0.992);
+      const dismissThreshold = Math.min(180, (card.offsetHeight || 360) * 0.34);
+
+      if ((projectedY > dismissThreshold && velocityPxPerSec >= -150) || velocityPxPerSec > 750) {
+        triggerHaptic(8);
+        controller.close(velocityPxPerSec);
+      } else {
+        // Snap back with exact velocity handoff & gentle momentum bounce (§4, §5)
+        const hasMomentum = Math.abs(velocityPxPerSec) > 180;
+        ySpring.animateTo(0, {
+          damping: hasMomentum ? 0.82 : 1.0,
+          response: 0.34,
+          velocity: velocityPxPerSec,
+          onUpdate: renderCard
+        });
+        scaleSpring.animateTo(1, { damping: 1.0, response: 0.3, onUpdate: renderCard });
+      }
+    };
+
+    grabber.addEventListener("pointerup", finishDrag);
+    grabber.addEventListener("pointercancel", finishDrag);
+  }
+
+  fluidModalControllers.set(overlayEl, controller);
+  return controller;
+}
+
+const newWeddingSheet = registerFluidModal(newWeddingModal);
+const editGuestSheet = registerFluidModal(editGuestModal, () => { editingGuest = null; });
+const categoriesSheet = registerFluidModal(categoriesModal);
+const batchSheet = registerFluidModal(batchModal);
+
+// Keyboard Escape closes the topmost open sheet (§14, §16 Wayfinding)
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const controller of fluidModalControllers.values()) {
+    if (controller.isOpen) {
+      controller.close();
+      break;
+    }
+  }
+});
+
+// =========================================================================
 // כלי עזר וניווט לשוניות
 // =========================================================================
 
@@ -363,10 +708,14 @@ function switchStudioTab(tabName) {
     if (el) el.classList.toggle("hidden", key !== tabName);
   });
   guestsTableSection.classList.toggle("hidden", tabName !== "guests" && tabName !== "ai");
+  updateStudioTabThumb(false);
 }
 
 studioTabButtons.forEach((btn) => {
-  btn.addEventListener("click", () => switchStudioTab(btn.dataset.tab));
+  btn.addEventListener("click", () => {
+    triggerHaptic(5);
+    switchStudioTab(btn.dataset.tab);
+  });
 });
 
 function generateSecureToken() {
@@ -614,6 +963,7 @@ function renderWeddingSwitcher() {
   weddingWorkspace.classList.remove("hidden");
   authOverlay.classList.add("hidden");
   adminDashboard.classList.remove("hidden");
+  requestAnimationFrame(() => updateStudioTabThumb(true));
 
   const savedId = localStorage.getItem(LAST_WEDDING_STORAGE_KEY);
   const targetId =
@@ -633,18 +983,19 @@ function openNewWeddingModal() {
   newWeddingError.classList.add("hidden");
   newWeddingForm.reset();
   nwTime.value = "19:30 | חופה בשעה 20:30";
-  newWeddingModal.classList.remove("hidden");
+  newWeddingSheet.open();
   nwName1.focus();
 }
 
 function closeNewWeddingModal() {
-  newWeddingModal.classList.add("hidden");
+  newWeddingSheet.close();
 }
 
 openNewWeddingBtn.addEventListener("click", openNewWeddingModal);
 emptyCreateWeddingBtn.addEventListener("click", openNewWeddingModal);
 newWeddingCloseBtn.addEventListener("click", closeNewWeddingModal);
 newWeddingCancelBtn.addEventListener("click", closeNewWeddingModal);
+newWeddingModal.addEventListener("click", (e) => { if (e.target === newWeddingModal) closeNewWeddingModal(); });
 
 newWeddingForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1008,11 +1359,11 @@ function refreshAllCategoryUI() {
 function openCategoriesModal() {
   categoriesModalFeedback.classList.add("hidden");
   renderCategoriesManager();
-  categoriesModal.classList.remove("hidden");
+  categoriesSheet.open();
 }
 
 function closeCategoriesModal() {
-  categoriesModal.classList.add("hidden");
+  categoriesSheet.close();
 }
 
 openCategoriesBtn.addEventListener("click", openCategoriesModal);
@@ -1719,7 +2070,7 @@ function openBatchModal(guestsList) {
   batchActiveView.classList.remove("hidden");
   batchDoneView.classList.add("hidden");
   renderCurrentBatchStep();
-  batchModal.classList.remove("hidden");
+  batchSheet.open();
 }
 
 function renderCurrentBatchStep() {
@@ -1749,7 +2100,8 @@ batchSendLink.addEventListener("click", () => {
   setTimeout(renderCurrentBatchStep, 150);
 });
 batchSkipBtn.addEventListener("click", () => { batchIndex += 1; renderCurrentBatchStep(); });
-[batchCloseBtn, batchStopBtn, batchDoneCloseBtn].forEach((b) => b.addEventListener("click", () => batchModal.classList.add("hidden")));
+[batchCloseBtn, batchStopBtn, batchDoneCloseBtn].forEach((b) => b.addEventListener("click", () => batchSheet.close()));
+batchModal.addEventListener("click", (e) => { if (e.target === batchModal) batchSheet.close(); });
 
 // Per-Wedding Private WhatsApp Status & QR Control
 function isEngineOnline() {
@@ -2253,14 +2605,13 @@ function openEditGuestModal(guest) {
   editGuestError.classList.add("hidden");
   editGuestSaveBtn.disabled = false;
   editGuestSaveBtn.textContent = "שמור שינויים";
-  editGuestModal.classList.remove("hidden");
+  editGuestSheet.open();
   editGuestNameInput.focus();
   editGuestNameInput.select();
 }
 
 function closeEditGuestModal() {
-  editingGuest = null;
-  editGuestModal.classList.add("hidden");
+  editGuestSheet.close();
 }
 
 editGuestCloseBtn.addEventListener("click", closeEditGuestModal);
