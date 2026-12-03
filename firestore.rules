@@ -104,7 +104,10 @@ service cloud.firestore {
           'title', 'adminEmails', 'badge', 'coupleName1', 'coupleName2',
           'subtitle', 'eventDate', 'eventTime', 'venue', 'wazeUrl',
           'footerText', 'whatsappTemplate', 'rsvpLocked',
-          'groomCategories', 'brideCategories', 'createdAt', 'updatedAt'
+          'groomCategories', 'brideCategories',
+          'inviteMode', 'showMetaWithImage',
+          'bitLink', 'bitPhone', 'payboxLink', 'payboxPhone',
+          'createdAt', 'updatedAt'
         ]) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
         data.adminEmails is list && data.adminEmails.size() <= 20 &&
@@ -122,6 +125,14 @@ service cloud.firestore {
         isOptionalBool(data, 'rsvpLocked') &&
         (!('groomCategories' in data) || (data.groomCategories is list && data.groomCategories.size() <= 40)) &&
         (!('brideCategories' in data) || (data.brideCategories is list && data.brideCategories.size() <= 40)) &&
+        (!('inviteMode' in data) || data.inviteMode in ['text', 'image']) &&
+        isOptionalBool(data, 'showMetaWithImage') &&
+        isOptionalString(data, 'bitLink', 300) &&
+        (!('bitLink' in data) || data.bitLink == '' || data.bitLink.matches('^https://.*')) &&
+        isOptionalString(data, 'bitPhone', 25) &&
+        isOptionalString(data, 'payboxLink', 300) &&
+        (!('payboxLink' in data) || data.payboxLink == '' || data.payboxLink.matches('^https://.*')) &&
+        isOptionalString(data, 'payboxPhone', 25) &&
         isOptionalTimestamp(data, 'createdAt') &&
         isOptionalTimestamp(data, 'updatedAt');
     }
@@ -129,7 +140,10 @@ service cloud.firestore {
     function isValidPublicWeddingDoc(data) {
       return hasOnlyAllowedFields([
           'badge', 'coupleName1', 'coupleName2', 'subtitle',
-          'eventDate', 'eventTime', 'venue', 'wazeUrl', 'footerText', 'rsvpLocked', 'updatedAt'
+          'eventDate', 'eventTime', 'venue', 'wazeUrl', 'footerText', 'rsvpLocked',
+          'inviteMode', 'showMetaWithImage',
+          'bitLink', 'bitPhone', 'payboxLink', 'payboxPhone',
+          'updatedAt'
         ]) &&
         data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 60 &&
         data.coupleName1 is string && data.coupleName1.size() >= 1 && data.coupleName1.size() <= 60 &&
@@ -142,13 +156,21 @@ service cloud.firestore {
         (data.wazeUrl == '' || data.wazeUrl.matches('^https://.*')) &&
         data.footerText is string && data.footerText.size() <= 120 &&
         isOptionalBool(data, 'rsvpLocked') &&
+        (!('inviteMode' in data) || data.inviteMode in ['text', 'image']) &&
+        isOptionalBool(data, 'showMetaWithImage') &&
+        isOptionalString(data, 'bitLink', 300) &&
+        (!('bitLink' in data) || data.bitLink == '' || data.bitLink.matches('^https://.*')) &&
+        isOptionalString(data, 'bitPhone', 25) &&
+        isOptionalString(data, 'payboxLink', 300) &&
+        (!('payboxLink' in data) || data.payboxLink == '' || data.payboxLink.matches('^https://.*')) &&
+        isOptionalString(data, 'payboxPhone', 25) &&
         isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidGuestDoc(data) {
       return hasOnlyAllowedFields([
           'fullName', 'phone', 'inviteToken', 'invitationSent', 'invitedAt',
-          'lastSendError', 'side', 'category', 'createdAt'
+          'lastSendError', 'side', 'category', 'tableId', 'createdAt'
         ]) &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
@@ -158,7 +180,14 @@ service cloud.firestore {
         isOptionalString(data, 'lastSendError', 300) &&
         (!('side' in data) || data.side in ['', 'groom', 'bride', 'shared']) &&
         isOptionalString(data, 'category', 60) &&
+        isOptionalString(data, 'tableId', 60) &&
         isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidSeatingPlanDoc(data) {
+      return hasOnlyAllowedFields(['tables', 'updatedAt']) &&
+        data.tables is list && data.tables.size() <= 150 &&
+        isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidBotGuestUpdate() {
@@ -332,6 +361,15 @@ service cloud.firestore {
         allow delete: if isWeddingAdmin(weddingId);
       }
 
+      // Per-Wedding Seating Plan (Tables + Capacities)
+      match /seating/{docId} {
+        allow read: if isWeddingAdmin(weddingId) || isSenderBot();
+        allow create, update: if isWeddingAdmin(weddingId) &&
+          docId == 'plan' &&
+          isValidSeatingPlanDoc(request.resource.data);
+        allow delete: if isWeddingAdmin(weddingId);
+      }
+
       // WhatsApp Automatic Send Jobs for THIS wedding
       match /sendJobs/{jobId} {
         allow read: if isWeddingAdmin(weddingId) || isSenderBot();
@@ -361,6 +399,14 @@ service cloud.firestore {
       allow list: if isSuperAdmin();
       allow create, update: if isWeddingAdmin(weddingId) && isValidPublicWeddingDoc(request.resource.data);
       allow delete: if isSuperAdmin();
+    }
+
+    // Public Uploaded Invitation Image per Wedding (Non-PII)
+    match /weddingPublicMedia/{weddingId} {
+      allow get: if isAuthenticated();
+      allow list: if isSuperAdmin();
+      allow create, update: if isWeddingAdmin(weddingId) && isValidInviteMediaDoc(request.resource.data);
+      allow delete: if isWeddingAdmin(weddingId);
     }
 
     // Central WhatsApp Engine Online Heartbeat (NO QR, NO Phone)

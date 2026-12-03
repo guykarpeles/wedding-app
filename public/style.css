@@ -2041,6 +2041,138 @@ textarea.form-control {
   flex: 1;
 }
 
+/* Custom Uploaded Invitation Image & Gift Buttons (index.html) */
+.invitation-image-block {
+  margin: -10px -8px 20px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  background: var(--bg-paper);
+  box-shadow: var(--shadow-card);
+}
+
+.invitation-hero-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.gift-box {
+  margin: 22px 0 18px;
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+  border: 1px solid var(--hairline);
+  text-align: center;
+}
+
+.gift-box-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.gift-box-sub {
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+}
+
+.gift-buttons-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.gift-app-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--bg-paper);
+  color: var(--ink-primary);
+  text-decoration: none;
+  text-align: right;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gift-app-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.gift-app-btn:active {
+  transform: scale(0.98);
+}
+
+.gift-app-bit:hover {
+  border-color: #00b8c5;
+}
+
+.gift-app-paybox:hover {
+  border-color: #0095ff;
+}
+
+.gift-app-logo {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.gift-logo-bit {
+  background: linear-gradient(135deg, #00c4cc 0%, #008ca8 100%);
+  font-size: 1.08rem;
+}
+
+.gift-logo-paybox {
+  background: linear-gradient(135deg, #00a3ff 0%, #006ce6 100%);
+  font-size: 0.7rem;
+}
+
+.gift-app-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gift-app-title {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--ink-primary);
+}
+
+.gift-app-sub {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gift-copy-toast {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--cypress-soft);
+  color: var(--cypress);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 /* Guest Sides & Custom Categories */
 .modal-card-wide {
   max-width: 740px;

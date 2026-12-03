@@ -211,6 +211,7 @@ const studioTabThumb = document.getElementById("studio-tab-thumb");
 const studioTabButtons = document.querySelectorAll(".studio-tab");
 const tabPanels = {
   guests: document.getElementById("tab-panel-guests"),
+  seating: document.getElementById("tab-panel-seating"),
   ai: document.getElementById("tab-panel-ai"),
   whatsapp: document.getElementById("tab-panel-whatsapp"),
   invite: document.getElementById("tab-panel-invite"),
@@ -333,10 +334,41 @@ const guestsTbody = document.getElementById("guests-tbody");
 const emptyState = document.getElementById("empty-state");
 const emptyStateText = document.getElementById("empty-state-text");
 
+// Seating Planner Elements
+const exportSeatingPdfBtn = document.getElementById("export-seating-pdf-btn");
+const clearSeatingBtn = document.getElementById("clear-seating-btn");
+const seatingFeedback = document.getElementById("seating-feedback");
+const seatStatTablesEl = document.getElementById("seat-stat-tables");
+const seatStatCapacityEl = document.getElementById("seat-stat-capacity");
+const seatStatSeatedEl = document.getElementById("seat-stat-seated");
+const seatStatUnassignedEl = document.getElementById("seat-stat-unassigned");
+const seatStatFreeEl = document.getElementById("seat-stat-free");
+const batchTablesCountInput = document.getElementById("batch-tables-count");
+const batchTablesCapacityInput = document.getElementById("batch-tables-capacity");
+const addBatchTablesBtn = document.getElementById("add-batch-tables-btn");
+const addSingleTableBtn = document.getElementById("add-single-table-btn");
+const deleteAllTablesBtn = document.getElementById("delete-all-tables-btn");
+const seatIncludePendingCheckbox = document.getElementById("seat-include-pending-checkbox");
+const seatAutoAddTablesCheckbox = document.getElementById("seat-auto-add-tables-checkbox");
+const autoSeatBtn = document.getElementById("auto-seat-btn");
+const seatingUnassignedBox = document.getElementById("seating-unassigned-box");
+const unassignedGuestsCountEl = document.getElementById("unassigned-guests-count");
+const seatingUnassignedListEl = document.getElementById("seating-unassigned-list");
+const seatingTablesEmptyEl = document.getElementById("seating-tables-empty");
+const seatingTablesGridEl = document.getElementById("seating-tables-grid");
+
 // Event Editor Elements
 const eventConfigForm = document.getElementById("event-config-form");
 const eventConfigFeedback = document.getElementById("event-config-feedback");
 const previewInviteLink = document.getElementById("preview-invite-link");
+const cfgInviteModeSelect = document.getElementById("cfg-invite-mode");
+const invitePageImageBox = document.getElementById("invite-page-image-box");
+const invitePageImageInput = document.getElementById("invite-page-image-input");
+const invitePageUploadBtn = document.getElementById("invite-page-upload-btn");
+const invitePageRemoveBtn = document.getElementById("invite-page-remove-btn");
+const invitePagePreviewImg = document.getElementById("invite-page-preview-img");
+const invitePageMediaFeedback = document.getElementById("invite-page-media-feedback");
+const cfgShowMetaWithImageCheckbox = document.getElementById("cfg-show-meta-with-image");
 const cfgBadgeInput = document.getElementById("cfg-badge");
 const cfgName1Input = document.getElementById("cfg-name-1");
 const cfgName2Input = document.getElementById("cfg-name-2");
@@ -346,6 +378,10 @@ const cfgEventTimeInput = document.getElementById("cfg-event-time");
 const cfgVenueInput = document.getElementById("cfg-venue");
 const cfgWazeUrlInput = document.getElementById("cfg-waze-url");
 const cfgFooterInput = document.getElementById("cfg-footer");
+const cfgBitLinkInput = document.getElementById("cfg-bit-link");
+const cfgBitPhoneInput = document.getElementById("cfg-bit-phone");
+const cfgPayboxLinkInput = document.getElementById("cfg-paybox-link");
+const cfgPayboxPhoneInput = document.getElementById("cfg-paybox-phone");
 const saveEventConfigBtn = document.getElementById("save-event-config-btn");
 const toggleRsvpLockBtn = document.getElementById("toggle-rsvp-lock-btn");
 const rsvpLockHint = document.getElementById("rsvp-lock-hint");
@@ -369,6 +405,8 @@ let rawGuests = [];
 let invitesByToken = new Map();
 let allGuests = [];
 let savedInviteMedia = null;
+let savedPublicInviteMedia = null;
+let seatingTables = [];
 let engineStatusDoc = null;
 let weddingWaDoc = null;
 let activeJob = null;
@@ -387,6 +425,8 @@ let unsubscribeWeddingWaState = null;
 let unsubscribeGuests = null;
 let unsubscribeInvites = null;
 let unsubscribeInviteMedia = null;
+let unsubscribePublicInviteMedia = null;
+let unsubscribeSeatingPlan = null;
 let unsubscribeJobs = null;
 let senderCheckInterval = null;
 
@@ -785,11 +825,19 @@ function formatPhoneForWhatsApp(rawPhone) {
   return digits;
 }
 
+function getGuestTableNumber(guest) {
+  if (!guest?.tableId) return "";
+  const found = seatingTables.find((t) => t.id === guest.tableId);
+  return found ? String(found.number) : "";
+}
+
 function buildPersonalizedMessage(guest) {
   const template = templateTextarea.value || DEFAULT_WHATSAPP_TEMPLATE;
+  const tableNum = getGuestTableNumber(guest) || "טרם שובץ";
   return template
     .replaceAll("{name}", guest.fullName || "")
-    .replaceAll("{link}", getPersonalInviteLink(guest));
+    .replaceAll("{link}", getPersonalInviteLink(guest))
+    .replaceAll("{table}", tableNum);
 }
 
 function buildWhatsAppUrl(guest) {
@@ -816,6 +864,8 @@ function stopWeddingListeners() {
   if (unsubscribeGuests) { unsubscribeGuests(); unsubscribeGuests = null; }
   if (unsubscribeInvites) { unsubscribeInvites(); unsubscribeInvites = null; }
   if (unsubscribeInviteMedia) { unsubscribeInviteMedia(); unsubscribeInviteMedia = null; }
+  if (unsubscribePublicInviteMedia) { unsubscribePublicInviteMedia(); unsubscribePublicInviteMedia = null; }
+  if (unsubscribeSeatingPlan) { unsubscribeSeatingPlan(); unsubscribeSeatingPlan = null; }
   if (unsubscribeWeddingWaState) { unsubscribeWeddingWaState(); unsubscribeWeddingWaState = null; }
   if (unsubscribeJobs) { unsubscribeJobs(); unsubscribeJobs = null; }
 }
@@ -858,10 +908,13 @@ function selectWedding(weddingId) {
     invitesByToken = new Map();
     allGuests = [];
     savedInviteMedia = null;
+    savedPublicInviteMedia = null;
+    seatingTables = [];
     weddingWaDoc = null;
     activeJob = null;
     clearAiWorkspace();
     renderInviteMediaUI();
+    renderPublicInviteMediaUI();
     renderSenderStatus();
     renderActiveJob(null);
     refreshAllCategoryUI();
@@ -918,6 +971,32 @@ function startActiveWeddingListeners(weddingId) {
     () => {
       savedInviteMedia = null;
       renderInviteMediaUI();
+    }
+  );
+
+  unsubscribePublicInviteMedia = onSnapshot(
+    doc(db, "weddingPublicMedia", weddingId),
+    (snap) => {
+      savedPublicInviteMedia = snap.exists() ? snap.data() : null;
+      renderPublicInviteMediaUI();
+    },
+    () => {
+      savedPublicInviteMedia = null;
+      renderPublicInviteMediaUI();
+    }
+  );
+
+  unsubscribeSeatingPlan = onSnapshot(
+    doc(db, "weddings", weddingId, "seating", "plan"),
+    (snap) => {
+      const data = snap.exists() ? snap.data() : null;
+      seatingTables = Array.isArray(data?.tables) ? data.tables : [];
+      renderSeatingPlanner();
+      updateTemplatePreview();
+    },
+    () => {
+      seatingTables = [];
+      renderSeatingPlanner();
     }
   );
 
@@ -1471,6 +1550,7 @@ function rebuildMergedGuests() {
   renderSummaryCards(allGuests);
   renderCategoriesManager();
   renderSideAndCategoryFilters();
+  renderSeatingPlanner();
   updateTemplatePreview();
   renderGuestsTable();
 }
@@ -2940,6 +3020,7 @@ exportExcelBtn.addEventListener("click", () => {
     "שם מלא",
     "צד",
     "קטגוריה",
+    "שולחן",
     "טלפון",
     "סטטוס הגעה",
     "מבוגרים",
@@ -2964,6 +3045,7 @@ exportExcelBtn.addEventListener("click", () => {
       g.fullName || "",
       getSideLabel(g.side),
       g.category || "",
+      getGuestTableNumber(g) ? `שולחן ${getGuestTableNumber(g)}` : "",
       g.phone || "",
       getStatusHebrew(g.status),
       adults,
@@ -2977,6 +3059,7 @@ exportExcelBtn.addEventListener("click", () => {
 
   const summaryRow = [
     `סה״כ (${list.length} רשומות)`,
+    "",
     "",
     "",
     "",
@@ -3180,11 +3263,81 @@ tr:nth-child(even) td { background: #fcfaf6; }
 });
 
 // =========================================================================
-// עריכת פרטי ההזמנה של החתונה הפעילה (weddings + weddingPublic)
+// עריכת פרטי ההזמנה, תמונת הזמנה מותאמת ומתנות Bit / PayBox
 // =========================================================================
+
+function renderPublicInviteMediaUI() {
+  const hasMedia = Boolean(savedPublicInviteMedia?.base64);
+  invitePageUploadBtn.textContent = hasMedia ? "🖼️ החלף תמונת הזמנה" : "🖼️ העלה תמונת הזמנה";
+  invitePageRemoveBtn.classList.toggle("hidden", !hasMedia);
+  if (hasMedia) {
+    invitePagePreviewImg.src = `data:${savedPublicInviteMedia.mimeType || "image/jpeg"};base64,${savedPublicInviteMedia.base64}`;
+    invitePagePreviewImg.classList.remove("hidden");
+  } else {
+    invitePagePreviewImg.classList.add("hidden");
+  }
+}
+
+function toggleInviteModeBox() {
+  invitePageImageBox.classList.toggle("hidden", cfgInviteModeSelect.value !== "image");
+}
+
+cfgInviteModeSelect.addEventListener("change", toggleInviteModeBox);
+invitePageUploadBtn.addEventListener("click", () => invitePageImageInput.click());
+
+invitePageImageInput.addEventListener("change", async () => {
+  if (!currentWeddingId) return;
+  invitePageMediaFeedback.classList.add("hidden");
+  const file = invitePageImageInput.files?.[0];
+  invitePageImageInput.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showFeedback(invitePageMediaFeedback, "אנא בחרו קובץ תמונה בלבד.", true);
+    return;
+  }
+
+  invitePageUploadBtn.disabled = true;
+  invitePageUploadBtn.textContent = "מעלה ושומר...";
+  try {
+    const compressed = await compressImageForWhatsApp(file);
+    await setDoc(doc(db, "weddingPublicMedia", currentWeddingId), {
+      mimeType: compressed.mimeType,
+      base64: compressed.base64,
+      fileName: compressed.fileName,
+      updatedAt: serverTimestamp()
+    });
+    cfgInviteModeSelect.value = "image";
+    toggleInviteModeBox();
+    showFeedback(invitePageMediaFeedback, "תמונת ההזמנה הועלתה! לחצו למטה 'שמור פרטי הזמנה' כדי להפעיל אותה אצל האורחים.", false);
+  } catch (err) {
+    console.error("Save public invite media error:", err);
+    showFeedback(invitePageMediaFeedback, err.message || "שגיאה בשמירת תמונת ההזמנה.", true);
+  } finally {
+    invitePageUploadBtn.disabled = false;
+    renderPublicInviteMediaUI();
+  }
+});
+
+invitePageRemoveBtn.addEventListener("click", async () => {
+  if (!currentWeddingId || !window.confirm("להסיר את תמונת ההזמנה שהועלתה? ההזמנה תחזור לתצוגה הטקסטואלית.")) return;
+  invitePageRemoveBtn.disabled = true;
+  try {
+    await deleteDoc(doc(db, "weddingPublicMedia", currentWeddingId));
+    cfgInviteModeSelect.value = "text";
+    toggleInviteModeBox();
+    showFeedback(invitePageMediaFeedback, "תמונת ההזמנה הוסרה.", false);
+  } catch (err) {
+    showFeedback(invitePageMediaFeedback, "שגיאה בהסרת התמונה.", true);
+  } finally {
+    invitePageRemoveBtn.disabled = false;
+  }
+});
 
 function populateEventConfigForm(cfg) {
   if (!cfg) return;
+  cfgInviteModeSelect.value = cfg.inviteMode === "image" ? "image" : "text";
+  cfgShowMetaWithImageCheckbox.checked = cfg.showMetaWithImage !== false;
+  toggleInviteModeBox();
   cfgBadgeInput.value = cfg.badge || "הזמנה לחתונה";
   cfgName1Input.value = cfg.coupleName1 || "";
   cfgName2Input.value = cfg.coupleName2 || "";
@@ -3194,6 +3347,10 @@ function populateEventConfigForm(cfg) {
   cfgVenueInput.value = cfg.venue || "";
   cfgWazeUrlInput.value = cfg.wazeUrl || "";
   cfgFooterInput.value = cfg.footerText || "";
+  cfgBitLinkInput.value = cfg.bitLink || "";
+  cfgBitPhoneInput.value = cfg.bitPhone || "";
+  cfgPayboxLinkInput.value = cfg.payboxLink || "";
+  cfgPayboxPhoneInput.value = cfg.payboxPhone || "";
 }
 
 eventConfigForm.addEventListener("submit", async (event) => {
@@ -3201,6 +3358,8 @@ eventConfigForm.addEventListener("submit", async (event) => {
   if (!currentWeddingId) return;
   eventConfigFeedback.classList.add("hidden");
 
+  const inviteMode = cfgInviteModeSelect.value === "image" ? "image" : "text";
+  const showMetaWithImage = Boolean(cfgShowMetaWithImageCheckbox.checked);
   const badge = cfgBadgeInput.value.trim();
   const coupleName1 = cfgName1Input.value.trim();
   const coupleName2 = cfgName2Input.value.trim();
@@ -3210,6 +3369,10 @@ eventConfigForm.addEventListener("submit", async (event) => {
   const venue = cfgVenueInput.value.trim();
   const wazeUrl = cfgWazeUrlInput.value.trim();
   const footerText = cfgFooterInput.value.trim();
+  const bitLink = cfgBitLinkInput.value.trim();
+  const bitPhone = cfgBitPhoneInput.value.trim();
+  const payboxLink = cfgPayboxLinkInput.value.trim();
+  const payboxPhone = cfgPayboxPhoneInput.value.trim();
 
   if (!badge || !coupleName1 || !eventDate || !eventTime || !venue) {
     showFeedback(eventConfigFeedback, "אנא מלאו את כל שדות החובה.", true);
@@ -3219,11 +3382,25 @@ eventConfigForm.addEventListener("submit", async (event) => {
     showFeedback(eventConfigFeedback, "קישור הניווט חייב להתחיל ב-https://.", true);
     return;
   }
+  if (bitLink && !bitLink.startsWith("https://")) {
+    showFeedback(eventConfigFeedback, "קישור ה-bit חייב להתחיל ב-https://.", true);
+    return;
+  }
+  if (payboxLink && !payboxLink.startsWith("https://")) {
+    showFeedback(eventConfigFeedback, "קישור ה-PayBox חייב להתחיל ב-https://.", true);
+    return;
+  }
+  if (inviteMode === "image" && !savedPublicInviteMedia?.base64) {
+    showFeedback(eventConfigFeedback, "בחרתם מצב 'תמונת הזמנה' — אנא העלו קודם את קובץ תמונת ההזמנה למעלה.", true);
+    return;
+  }
 
   const title = coupleName2 ? `${coupleName1} & ${coupleName2}` : coupleName1;
   const publicPayload = {
     badge, coupleName1, coupleName2, subtitle,
     eventDate, eventTime, venue, wazeUrl, footerText,
+    inviteMode, showMetaWithImage,
+    bitLink, bitPhone, payboxLink, payboxPhone,
     rsvpLocked: Boolean(currentWeddingDoc?.rsvpLocked),
     updatedAt: serverTimestamp()
   };
@@ -3235,7 +3412,7 @@ eventConfigForm.addEventListener("submit", async (event) => {
       updateDoc(doc(db, "weddings", currentWeddingId), { title, ...publicPayload }),
       setDoc(doc(db, "weddingPublic", currentWeddingId), publicPayload)
     ]);
-    showFeedback(eventConfigFeedback, "פרטי ההזמנה נשמרו ומתעדכנים מיד בכל הלינקים של האורחים!", false);
+    showFeedback(eventConfigFeedback, "פרטי ההזמנה, התצוגה וקישורי המתנות נשמרו ומתעדכנים מיד אצל האורחים!", false);
   } catch (err) {
     console.error("Save eventConfig error:", err);
     showFeedback(eventConfigFeedback, "שגיאה בשמירת פרטי ההזמנה.", true);
@@ -3243,6 +3420,653 @@ eventConfigForm.addEventListener("submit", async (event) => {
     saveEventConfigBtn.disabled = false;
     saveEventConfigBtn.textContent = "שמור פרטי הזמנה";
   }
+});
+
+// =========================================================================
+// סידור שולחנות והושבה אוטומטית חכמה לפי צד וקטגוריות
+// =========================================================================
+
+function getGuestSeatCount(guest, includePending) {
+  const st = guest.status || "pending";
+  if (st === "attending") {
+    return Math.max(1, (Number(guest.adultsCount) || 0) + (Number(guest.childrenCount) || 0));
+  }
+  if (includePending && st === "pending") return 1;
+  return 0;
+}
+
+function getGuestSeatingGroupLabel(guest) {
+  const sideLabel = getSideLabel(guest.side);
+  const cat = String(guest.category || "").trim();
+  if (sideLabel && cat) return `${sideLabel} • ${cat}`;
+  if (sideLabel) return `צד ${sideLabel}`;
+  if (cat) return cat;
+  return "כללי";
+}
+
+async function saveSeatingTables(nextTables) {
+  if (!currentWeddingId) return;
+  const sanitized = nextTables.map((t, idx) => ({
+    id: String(t.id || `tbl_${Date.now()}_${idx}`),
+    number: Number(t.number) || idx + 1,
+    name: String(t.name || "").trim().slice(0, 80),
+    capacity: Math.max(1, Math.min(40, Number(t.capacity) || 10))
+  }));
+  seatingTables = sanitized;
+  await setDoc(doc(db, "weddings", currentWeddingId, "seating", "plan"), {
+    tables: sanitized,
+    updatedAt: serverTimestamp()
+  });
+}
+
+async function assignGuestToTable(guestId, tableId) {
+  if (!currentWeddingId || !guestId) return;
+  await updateDoc(doc(db, "weddings", currentWeddingId, "guests", guestId), {
+    tableId: tableId || ""
+  });
+}
+
+function renderSeatingPlanner() {
+  if (!seatingTablesGridEl) return;
+  const includePending = Boolean(seatIncludePendingCheckbox?.checked);
+  const tables = [...seatingTables].sort((a, b) => (a.number || 0) - (b.number || 0));
+  const validTableIds = new Set(tables.map((t) => t.id));
+
+  const eligibleGuests = allGuests
+    .map((g) => ({ guest: g, seats: getGuestSeatCount(g, includePending) }))
+    .filter((item) => item.seats > 0);
+
+  const seatedByTable = new Map(tables.map((t) => [t.id, []]));
+  const unassigned = [];
+
+  eligibleGuests.forEach((item) => {
+    const tid = item.guest.tableId;
+    if (tid && validTableIds.has(tid)) {
+      seatedByTable.get(tid).push(item);
+    } else {
+      unassigned.push(item);
+    }
+  });
+
+  const totalCapacity = tables.reduce((sum, t) => sum + (Number(t.capacity) || 10), 0);
+  let totalSeatedSeats = 0;
+  seatedByTable.forEach((arr) => {
+    arr.forEach((item) => { totalSeatedSeats += item.seats; });
+  });
+  const totalUnassignedSeats = unassigned.reduce((sum, item) => sum + item.seats, 0);
+  const freeSeats = Math.max(0, totalCapacity - totalSeatedSeats);
+
+  seatStatTablesEl.textContent = tables.length.toLocaleString("he-IL");
+  seatStatCapacityEl.textContent = totalCapacity.toLocaleString("he-IL");
+  seatStatSeatedEl.textContent = totalSeatedSeats.toLocaleString("he-IL");
+  seatStatUnassignedEl.textContent = totalUnassignedSeats.toLocaleString("he-IL");
+  seatStatFreeEl.textContent = freeSeats.toLocaleString("he-IL");
+
+  // Render Unassigned Pool
+  unassignedGuestsCountEl.textContent = `${unassigned.length} רשומות / ${totalUnassignedSeats} מקומות`;
+  seatingUnassignedListEl.innerHTML = "";
+  if (unassigned.length === 0) {
+    const msg = document.createElement("p");
+    msg.className = "field-hint";
+    msg.textContent =
+      eligibleGuests.length === 0
+        ? "אין עדיין מוזמנים מאשרים לשיבוץ (ניתן לסמן 'כלול גם טרם ענו' למעלה לתכנון מוקדם)."
+        : "מעולה! כל המוזמנים משובצים בשולחנות 🎉";
+    seatingUnassignedListEl.appendChild(msg);
+  } else {
+    const frag = document.createDocumentFragment();
+    unassigned.forEach(({ guest, seats }) => {
+      const pill = document.createElement("div");
+      pill.className = "unassigned-guest-pill";
+
+      const meta = document.createElement("div");
+      meta.className = "unassigned-guest-meta";
+      const nameEl = document.createElement("span");
+      nameEl.className = "unassigned-guest-name";
+      nameEl.textContent = guest.fullName || "ללא שם";
+
+      const subEl = document.createElement("div");
+      subEl.className = "unassigned-guest-sub";
+      const seatTag = document.createElement("span");
+      seatTag.textContent = seats === 1 ? "מקום 1" : `${seats} מקומות`;
+      if (guest.status !== "attending") seatTag.textContent += " (טרם ענה)";
+      subEl.appendChild(seatTag);
+      if (guest.side || guest.category) {
+        const grp = document.createElement("span");
+        grp.className = guest.side ? `side-badge side-badge-${guest.side}` : "category-sub-tag";
+        grp.textContent = getGuestSeatingGroupLabel(guest);
+        subEl.appendChild(grp);
+      }
+      meta.append(nameEl, subEl);
+
+      const sel = document.createElement("select");
+      sel.className = "form-control seating-mini-select";
+      sel.setAttribute("aria-label", `שבץ את ${guest.fullName} לשולחן`);
+      const ph = document.createElement("option");
+      ph.value = "";
+      ph.textContent = tables.length ? "בחר שולחן..." : "צור שולחנות";
+      sel.appendChild(ph);
+      tables.forEach((t) => {
+        const used = (seatedByTable.get(t.id) || []).reduce((s, x) => s + x.seats, 0);
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = `שולחן ${t.number}${t.name ? ` — ${t.name}` : ""} (${used}/${t.capacity})`;
+        sel.appendChild(opt);
+      });
+      sel.disabled = tables.length === 0;
+      sel.addEventListener("change", async () => {
+        if (!sel.value) return;
+        sel.disabled = true;
+        try {
+          await assignGuestToTable(guest.id, sel.value);
+          triggerHaptic(6);
+        } catch (err) {
+          console.error("Assign table error:", err);
+          sel.disabled = false;
+        }
+      });
+
+      pill.append(meta, sel);
+      frag.appendChild(pill);
+    });
+    seatingUnassignedListEl.appendChild(frag);
+  }
+
+  // Render Table Cards
+  seatingTablesGridEl.innerHTML = "";
+  seatingTablesEmptyEl.classList.toggle("hidden", tables.length > 0);
+  if (tables.length === 0) return;
+
+  const gridFrag = document.createDocumentFragment();
+  tables.forEach((table) => {
+    const seatedList = seatedByTable.get(table.id) || [];
+    const usedSeats = seatedList.reduce((s, x) => s + x.seats, 0);
+    const cap = Number(table.capacity) || 10;
+    const isOver = usedSeats > cap;
+    const isFull = usedSeats === cap && cap > 0;
+    const pct = Math.min(100, Math.round((usedSeats / Math.max(1, cap)) * 100));
+
+    const card = document.createElement("article");
+    card.className = `table-card${isOver ? " is-over" : isFull ? " is-full" : ""}`;
+
+    // Header: Number + Editable Name + Capacity + Delete
+    const top = document.createElement("div");
+    top.className = "table-card-top";
+
+    const numBadge = document.createElement("span");
+    numBadge.className = "table-num-badge";
+    numBadge.textContent = String(table.number);
+    numBadge.title = `שולחן ${table.number}`;
+
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "table-name-input";
+    nameInput.value = table.name || "";
+    nameInput.placeholder = `שם שולחן ${table.number} (למשל: חברים מהבית)`;
+    nameInput.maxLength = 80;
+    nameInput.addEventListener("change", async () => {
+      const next = seatingTables.map((t) => (t.id === table.id ? { ...t, name: nameInput.value.trim() } : t));
+      await saveSeatingTables(next).catch(() => {});
+    });
+
+    const capInput = document.createElement("input");
+    capInput.type = "number";
+    capInput.className = "form-control table-cap-input";
+    capInput.value = String(cap);
+    capInput.min = "1";
+    capInput.max = "40";
+    capInput.title = "מקומות בשולחן";
+    capInput.setAttribute("aria-label", `מקומות בשולחן ${table.number}`);
+    capInput.addEventListener("change", async () => {
+      const newCap = Math.max(1, Math.min(40, parseInt(capInput.value, 10) || 10));
+      capInput.value = String(newCap);
+      const next = seatingTables.map((t) => (t.id === table.id ? { ...t, capacity: newCap } : t));
+      await saveSeatingTables(next).catch(() => {});
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "table-delete-btn";
+    delBtn.setAttribute("aria-label", `מחק שולחן ${table.number}`);
+    delBtn.textContent = "×";
+    delBtn.addEventListener("click", async () => {
+      if (!window.confirm(`למחוק את שולחן ${table.number}? המוזמנים שיושבים בו יחזרו לרשימת הממתינים.`)) return;
+      const toUnseat = allGuests.filter((g) => g.tableId === table.id);
+      const next = seatingTables.filter((t) => t.id !== table.id);
+      await Promise.all([
+        saveSeatingTables(next),
+        ...toUnseat.map((g) => assignGuestToTable(g.id, ""))
+      ]);
+    });
+
+    top.append(numBadge, nameInput, capInput, delBtn);
+
+    // Capacity bar
+    const capRow = document.createElement("div");
+    capRow.className = `table-cap-row${isOver ? " is-over" : ""}`;
+    const capText = document.createElement("span");
+    capText.textContent = isOver
+      ? `חריגה! ${usedSeats} מתוך ${cap} מקומות`
+      : `${usedSeats} / ${cap} מקומות`;
+    const freeText = document.createElement("span");
+    freeText.textContent = isOver ? `+${usedSeats - cap} עודף` : `${cap - usedSeats} פנויים`;
+    capRow.append(capText, freeText);
+
+    const bar = document.createElement("div");
+    bar.className = "table-cap-bar";
+    const fill = document.createElement("div");
+    fill.className = `table-cap-fill${isOver ? " is-over" : isFull ? " is-full" : ""}`;
+    fill.style.width = `${pct}%`;
+    bar.appendChild(fill);
+
+    // Seated guests list
+    const listEl = document.createElement("div");
+    listEl.className = "table-guests-list";
+    if (seatedList.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "field-hint";
+      empty.textContent = "שולחן פנוי";
+      listEl.appendChild(empty);
+    } else {
+      seatedList.forEach(({ guest, seats }) => {
+        const row = document.createElement("div");
+        row.className = "table-guest-row";
+
+        const info = document.createElement("div");
+        info.className = "table-guest-info";
+        const gName = document.createElement("span");
+        gName.className = "table-guest-name";
+        gName.textContent = `${guest.fullName} (${seats})`;
+
+        const gSub = document.createElement("div");
+        gSub.className = "table-guest-sub";
+        if (guest.side || guest.category) {
+          const tag = document.createElement("span");
+          tag.className = guest.side ? `side-badge side-badge-${guest.side}` : "category-sub-tag";
+          tag.textContent = getGuestSeatingGroupLabel(guest);
+          gSub.appendChild(tag);
+        }
+        if (guest.status === "attending" && guest.dietary && guest.dietary !== "ללא הגבלה") {
+          const dt = document.createElement("span");
+          dt.textContent = guest.dietary;
+          gSub.appendChild(dt);
+        }
+        info.append(gName, gSub);
+
+        const acts = document.createElement("div");
+        acts.className = "table-guest-actions";
+
+        const moveSel = document.createElement("select");
+        moveSel.className = "form-control table-move-select";
+        moveSel.setAttribute("aria-label", `העבר את ${guest.fullName} לשולחן אחר`);
+        tables.forEach((other) => {
+          const opt = document.createElement("option");
+          opt.value = other.id;
+          opt.textContent = `שולחן ${other.number}`;
+          if (other.id === table.id) opt.selected = true;
+          moveSel.appendChild(opt);
+        });
+        moveSel.addEventListener("change", async () => {
+          await assignGuestToTable(guest.id, moveSel.value).catch(() => {});
+          triggerHaptic(6);
+        });
+
+        const unseatBtn = document.createElement("button");
+        unseatBtn.type = "button";
+        unseatBtn.className = "table-unseat-btn";
+        unseatBtn.title = "הסר מהשולחן";
+        unseatBtn.setAttribute("aria-label", `הסר את ${guest.fullName} מהשולחן`);
+        unseatBtn.textContent = "×";
+        unseatBtn.addEventListener("click", async () => {
+          await assignGuestToTable(guest.id, "").catch(() => {});
+        });
+
+        acts.append(moveSel, unseatBtn);
+        row.append(info, acts);
+        listEl.appendChild(row);
+      });
+    }
+
+    card.append(top, capRow, bar, listEl);
+    gridFrag.appendChild(card);
+  });
+  seatingTablesGridEl.appendChild(gridFrag);
+}
+
+seatIncludePendingCheckbox.addEventListener("change", renderSeatingPlanner);
+
+addBatchTablesBtn.addEventListener("click", async () => {
+  if (!currentWeddingId) return;
+  seatingFeedback.classList.add("hidden");
+  const count = Math.max(1, Math.min(80, parseInt(batchTablesCountInput.value, 10) || 5));
+  const capacity = Math.max(2, Math.min(40, parseInt(batchTablesCapacityInput.value, 10) || 10));
+  if (seatingTables.length + count > 150) {
+    showFeedback(seatingFeedback, "ניתן להגדיר עד 150 שולחנות לחתונה.", true);
+    return;
+  }
+
+  const maxNum = seatingTables.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0);
+  const newOnes = [];
+  for (let i = 1; i <= count; i++) {
+    newOnes.push({
+      id: `tbl_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      number: maxNum + i,
+      name: "",
+      capacity
+    });
+  }
+
+  addBatchTablesBtn.disabled = true;
+  try {
+    await saveSeatingTables([...seatingTables, ...newOnes]);
+    triggerHaptic(8);
+    showFeedback(seatingFeedback, `נוספו ${count} שולחנות של ${capacity} מקומות בהצלחה!`, false);
+  } catch (err) {
+    console.error("Add batch tables error:", err);
+    showFeedback(seatingFeedback, "שגיאה ביצירת השולחנות.", true);
+  } finally {
+    addBatchTablesBtn.disabled = false;
+  }
+});
+
+addSingleTableBtn.addEventListener("click", async () => {
+  if (!currentWeddingId) return;
+  const rawName = window.prompt("שם לשולחן החדש (אופציונלי, למשל: משפחת חתן VIP):", "");
+  if (rawName === null) return;
+  const rawCap = window.prompt("כמה מקומות בשולחן?", String(batchTablesCapacityInput.value || "10"));
+  if (rawCap === null) return;
+  const cap = Math.max(1, Math.min(40, parseInt(rawCap, 10) || 10));
+  const maxNum = seatingTables.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0);
+  const newTable = {
+    id: `tbl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    number: maxNum + 1,
+    name: rawName.trim().slice(0, 80),
+    capacity: cap
+  };
+  await saveSeatingTables([...seatingTables, newTable]).catch(() => {});
+});
+
+deleteAllTablesBtn.addEventListener("click", async () => {
+  if (!currentWeddingId || seatingTables.length === 0) return;
+  if (!window.confirm("למחוק את כל השולחנות ולאפס את כל השיבוצים?")) return;
+  const seatedGuests = allGuests.filter((g) => g.tableId);
+  await Promise.all([
+    saveSeatingTables([]),
+    ...seatedGuests.map((g) => assignGuestToTable(g.id, ""))
+  ]);
+  showFeedback(seatingFeedback, "כל השולחנות נמחקו.", false);
+});
+
+clearSeatingBtn.addEventListener("click", async () => {
+  if (!currentWeddingId) return;
+  const seatedGuests = allGuests.filter((g) => g.tableId);
+  if (seatedGuests.length === 0) return;
+  if (!window.confirm("לאפס את שיבוץ כל המוזמנים מהשולחנות (השולחנות עצמם יישמרו)?")) return;
+  await Promise.all(seatedGuests.map((g) => assignGuestToTable(g.id, "")));
+  showFeedback(seatingFeedback, "השיבוץ אופס — כל המוזמנים חזרו לרשימת הממתינים.", false);
+});
+
+// אלגוריתם השיבוץ האוטומטי החכם לפי צד וקטגוריות!
+autoSeatBtn.addEventListener("click", async () => {
+  if (!currentWeddingId) return;
+  seatingFeedback.classList.add("hidden");
+
+  const includePending = Boolean(seatIncludePendingCheckbox.checked);
+  const autoAddTables = Boolean(seatAutoAddTablesCheckbox.checked);
+  const defaultCap = Math.max(2, Math.min(40, parseInt(batchTablesCapacityInput.value, 10) || 10));
+
+  const eligible = allGuests
+    .map((g) => ({ guest: g, seats: getGuestSeatCount(g, includePending) }))
+    .filter((item) => item.seats > 0);
+
+  if (eligible.length === 0) {
+    showFeedback(
+      seatingFeedback,
+      "אין כרגע מוזמנים מאשרים לשיבוץ. סמנו 'כלול גם טרם ענו' אם תרצו לבצע תכנון מוקדם.",
+      true
+    );
+    return;
+  }
+
+  if (seatingTables.length === 0 && !autoAddTables) {
+    showFeedback(seatingFeedback, "אנא הוסיפו קודם שולחנות (או סמנו 'הוסף שולחנות אוטומטית אם חסר מקום').", true);
+    return;
+  }
+
+  autoSeatBtn.disabled = true;
+  autoSeatBtn.textContent = "משבץ אוטומטית לפי קטגוריות...";
+
+  try {
+    // 1. קבוצות לפי (צד + קטגוריה), ממוין לפי צד (חתן -> כלה -> משותף -> כללי) וגודל קבוצה
+    const sideRank = { groom: 0, bride: 1, shared: 2, "": 3 };
+    const groupsMap = new Map();
+    eligible.forEach((item) => {
+      const key = `${item.guest.side || ""}||${(item.guest.category || "").trim()}`;
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, {
+          key,
+          side: item.guest.side || "",
+          label: getGuestSeatingGroupLabel(item.guest),
+          items: [],
+          totalSeats: 0
+        });
+      }
+      const grp = groupsMap.get(key);
+      grp.items.push(item);
+      grp.totalSeats += item.seats;
+    });
+
+    const groups = Array.from(groupsMap.values()).sort((a, b) => {
+      const sDiff = (sideRank[a.side] ?? 3) - (sideRank[b.side] ?? 3);
+      if (sDiff !== 0) return sDiff;
+      return b.totalSeats - a.totalSeats;
+    });
+
+    // 2. אתחול מבנה שולחנות וירטואלי
+    const workingTables = [...seatingTables]
+      .sort((a, b) => (a.number || 0) - (b.number || 0))
+      .map((t) => ({
+        ...t,
+        used: 0,
+        groupCounts: new Map(),
+        sides: new Set()
+      }));
+
+    let nextNumber = workingTables.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0) + 1;
+    const newAssignments = new Map(); // guestId -> tableId
+    let unseatedCount = 0;
+
+    const createAutoTable = (minSeats) => {
+      const tbl = {
+        id: `tbl_${Date.now()}_${nextNumber}_${Math.random().toString(36).slice(2, 5)}`,
+        number: nextNumber++,
+        name: "",
+        capacity: Math.max(defaultCap, minSeats),
+        used: 0,
+        groupCounts: new Map(),
+        sides: new Set()
+      };
+      workingTables.push(tbl);
+      return tbl;
+    };
+
+    // 3. שיבוץ כל קבוצה תוך שמירת משפחות יחד ושמירת קטגוריות יחד באותו שולחן!
+    for (const grp of groups) {
+      // משפחות גדולות קודם כדי למלא אופטימלית בלי לפצל אף משפחה
+      grp.items.sort((a, b) => b.seats - a.seats);
+
+      for (const { guest, seats } of grp.items) {
+        // עדיפות 1: שולחן שכבר יושבת בו אותה קטגוריה ויש בו מקום
+        let target = workingTables.find(
+          (t) => t.groupCounts.has(grp.label) && t.capacity - t.used >= seats
+        );
+
+        // עדיפות 2: שולחן ריק לחלוטין (כדי לא לערבב קטגוריות שונות כשיש שולחנות פנויים!)
+        if (!target) {
+          target = workingTables.find((t) => t.used === 0 && t.capacity - t.used >= seats);
+        }
+
+        // עדיפות 3: אם מותר להוסיף שולחנות אוטומטית והקבוצה גדולה — פתחו שולחן חדש לקטגוריה הזו
+        if (!target && autoAddTables && workingTables.length < 150) {
+          // קודם נבדוק אם יש שולחן מאותו צד עם מקום פנוי ונותרו מעט אנשים (שיתוף חכם של קבוצות קטנות מאותו צד)
+          const sameSideShare = workingTables.find(
+            (t) => grp.side && t.sides.has(grp.side) && t.capacity - t.used >= seats && grp.totalSeats <= Math.floor(t.capacity * 0.5)
+          );
+          target = sameSideShare || createAutoTable(seats);
+        }
+
+        // עדיפות 4: התאמה הטובה ביותר בשולחן קיים עם מקום (קודם מאותו צד, אחרת הכי מתאים)
+        if (!target) {
+          const sameSideFit = workingTables
+            .filter((t) => t.capacity - t.used >= seats && (!grp.side || t.sides.has(grp.side)))
+            .sort((a, b) => (a.capacity - a.used) - (b.capacity - b.used));
+          const anyFit = workingTables
+            .filter((t) => t.capacity - t.used >= seats)
+            .sort((a, b) => (a.capacity - a.used) - (b.capacity - b.used));
+          target = sameSideFit[0] || anyFit[0] || null;
+        }
+
+        if (target) {
+          target.used += seats;
+          target.groupCounts.set(grp.label, (target.groupCounts.get(grp.label) || 0) + seats);
+          if (grp.side) target.sides.add(grp.side);
+          newAssignments.set(guest.id, target.id);
+        } else {
+          unseatedCount += 1;
+        }
+      }
+    }
+
+    // 4. מתן שם אוטומטי ברור לכל שולחן לפי הקטגוריות שיושבות בו!
+    const updatedTables = workingTables.map((t) => {
+      let autoName = t.name;
+      if (t.groupCounts.size > 0) {
+        const sortedLabels = Array.from(t.groupCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([lbl]) => lbl);
+        autoName = sortedLabels.slice(0, 2).join(" + ").slice(0, 80);
+      }
+      return { id: t.id, number: t.number, name: autoName, capacity: t.capacity };
+    });
+
+    await saveSeatingTables(updatedTables);
+
+    // עדכון tableId רק למוזמנים שהשולחן שלהם השתנה
+    const guestUpdates = [];
+    allGuests.forEach((g) => {
+      const nextTableId = newAssignments.get(g.id) || "";
+      if ((g.tableId || "") !== nextTableId) {
+        guestUpdates.push(assignGuestToTable(g.id, nextTableId));
+      }
+    });
+    await Promise.all(guestUpdates);
+
+    triggerHaptic(14);
+    const seatedGuestsCount = newAssignments.size;
+    const unseatedNote = unseatedCount > 0 ? ` (${unseatedCount} לא נכנסו — הוסיפו שולחנות או סמנו הוספה אוטומטית)` : "";
+    showFeedback(
+      seatingFeedback,
+      `✨ שובצו אוטומטית ${seatedGuestsCount} רשומות ל-${updatedTables.filter((_, i) => workingTables[i].used > 0).length} שולחנות לפי צד וקטגוריות!${unseatedNote}`,
+      unseatedCount > 0
+    );
+  } catch (err) {
+    console.error("Auto seat error:", err);
+    showFeedback(seatingFeedback, "אירעה שגיאה בשיבוץ האוטומטי.", true);
+  } finally {
+    autoSeatBtn.disabled = false;
+    autoSeatBtn.textContent = "✨ שבץ אוטומטית לפי קטגוריות";
+  }
+});
+
+// ייצוא דוח סידור שולחנות מסודר להדפסה / PDF לאולם
+exportSeatingPdfBtn.addEventListener("click", () => {
+  const includePending = Boolean(seatIncludePendingCheckbox.checked);
+  const tables = [...seatingTables].sort((a, b) => (a.number || 0) - (b.number || 0));
+  if (tables.length === 0) {
+    alert("אין עדיין שולחנות לייצוא.");
+    return;
+  }
+
+  const weddingTitle = escapeHtml(currentWeddingDoc?.title || "סידור שולחנות");
+  const weddingMeta = [currentWeddingDoc?.eventDate, currentWeddingDoc?.venue].filter(Boolean).map(escapeHtml).join("  •  ");
+  const exportDate = new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+
+  const cardsHtml = tables.map((t) => {
+    const seated = allGuests
+      .map((g) => ({ guest: g, seats: getGuestSeatCount(g, includePending) }))
+      .filter((x) => x.seats > 0 && x.guest.tableId === t.id);
+    const used = seated.reduce((s, x) => s + x.seats, 0);
+    const rows = seated.length === 0
+      ? `<tr><td colspan="4" style="color:#888;text-align:center;">שולחן פנוי</td></tr>`
+      : seated.map(({ guest, seats }) => `
+          <tr>
+            <td><strong>${escapeHtml(guest.fullName || "")}</strong></td>
+            <td>${escapeHtml(getGuestSeatingGroupLabel(guest))}</td>
+            <td>${seats}</td>
+            <td>${guest.status === "attending" ? escapeHtml(guest.dietary || "ללא הגבלה") + (guest.notes ? ` (${escapeHtml(guest.notes)})` : "") : "טרם ענה"}</td>
+          </tr>
+        `).join("");
+
+    return `
+      <div class="tbl-block">
+        <div class="tbl-head">
+          <span><strong>שולחן ${t.number}</strong>${t.name ? ` — ${escapeHtml(t.name)}` : ""}</span>
+          <span>${used} / ${t.capacity} מקומות</span>
+        </div>
+        <table>
+          <thead><tr><th>שם מלא</th><th>קטגוריה</th><th style="width:60px;">מקומות</th><th>תזונה / הערות</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  }).join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>סידור שולחנות — ${weddingTitle}</title>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Arial, sans-serif; direction: rtl; font-size: 12px; color: #1d1d1f; }
+    .hdr { border-bottom: 2px solid #0071e3; padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .hdr h1 { font-size: 20px; }
+    .tbl-block { break-inside: avoid; margin-bottom: 14px; border: 1px solid #d2d2d7; border-radius: 8px; overflow: hidden; }
+    .tbl-head { background: #f5f5f7; padding: 7px 10px; display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid #d2d2d7; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th { background: #fafafa; text-align: right; padding: 5px 8px; border-bottom: 1px solid #e5e5ea; color: #555; }
+    td { padding: 5px 8px; border-bottom: 1px solid #f0f0f5; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div><h1>סידור שולחנות — ${weddingTitle}</h1><div>${weddingMeta}</div></div>
+    <div>הופק: ${escapeHtml(exportDate)}</div>
+  </div>
+  ${cardsHtml}
+</body>
+</html>`;
+
+  let printFrame = document.getElementById("pdf-print-frame");
+  if (printFrame) printFrame.remove();
+  printFrame = document.createElement("iframe");
+  printFrame.id = "pdf-print-frame";
+  printFrame.style.position = "fixed";
+  printFrame.style.right = "-9999px";
+  printFrame.style.width = "0";
+  printFrame.style.height = "0";
+  printFrame.style.border = "0";
+  document.body.appendChild(printFrame);
+
+  const frameDoc = printFrame.contentWindow.document;
+  frameDoc.open();
+  frameDoc.write(html);
+  frameDoc.close();
+  setTimeout(() => {
+    printFrame.contentWindow.focus();
+    printFrame.contentWindow.print();
+  }, 250);
 });
 
 function renderRsvpLockUI(isLocked) {
@@ -3281,6 +4105,12 @@ toggleRsvpLockBtn.addEventListener("click", async () => {
       venue: currentWeddingDoc.venue || "",
       wazeUrl: currentWeddingDoc.wazeUrl || "",
       footerText: currentWeddingDoc.footerText || "",
+      inviteMode: currentWeddingDoc.inviteMode === "image" ? "image" : "text",
+      showMetaWithImage: currentWeddingDoc.showMetaWithImage !== false,
+      bitLink: currentWeddingDoc.bitLink || "",
+      bitPhone: currentWeddingDoc.bitPhone || "",
+      payboxLink: currentWeddingDoc.payboxLink || "",
+      payboxPhone: currentWeddingDoc.payboxPhone || "",
       rsvpLocked: nextLocked,
       updatedAt: serverTimestamp()
     };

@@ -42,6 +42,10 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // Event Header Elements
+const invitationImageBlock = document.getElementById("invitation-image-block");
+const invitationHeroImg = document.getElementById("invitation-hero-img");
+const invitationTextBlock = document.getElementById("invitation-text-block");
+const invitationMetaBlock = document.getElementById("invitation-meta-block");
 const eventBadgeEl = document.getElementById("event-badge");
 const eventNamesEl = document.getElementById("event-names");
 const eventSubtitleEl = document.getElementById("event-subtitle");
@@ -99,6 +103,9 @@ const summaryCountsRow = document.getElementById("summary-counts-row");
 const summaryCounts = document.getElementById("summary-counts");
 const summaryDietaryRow = document.getElementById("summary-dietary-row");
 const summaryDietary = document.getElementById("summary-dietary");
+const giftBox = document.getElementById("gift-box");
+const giftButtonsRow = document.getElementById("gift-buttons-row");
+const giftCopyToast = document.getElementById("gift-copy-toast");
 const editRsvpBtn = document.getElementById("edit-rsvp-btn");
 const celebrationCanvas = document.getElementById("celebration-canvas");
 
@@ -290,6 +297,124 @@ function applyEventConfig(cfg) {
   }
 
   setupCountdownAndCalendar(currentEventConfig);
+  renderGiftButtons(currentEventConfig);
+}
+
+function applyInvitationImageDisplay(cfg, mediaDoc) {
+  const useImage = cfg?.inviteMode === "image" && Boolean(mediaDoc?.base64);
+  if (useImage) {
+    invitationHeroImg.src = `data:${mediaDoc.mimeType || "image/jpeg"};base64,${mediaDoc.base64}`;
+    invitationImageBlock.classList.remove("hidden");
+    invitationTextBlock.classList.add("hidden");
+    const showMeta = cfg?.showMetaWithImage !== false;
+    invitationMetaBlock.classList.toggle("hidden", !showMeta);
+  } else {
+    invitationImageBlock.classList.add("hidden");
+    invitationTextBlock.classList.remove("hidden");
+    invitationMetaBlock.classList.remove("hidden");
+  }
+}
+
+function showGiftToast(message) {
+  if (!giftCopyToast) return;
+  giftCopyToast.textContent = message;
+  giftCopyToast.classList.remove("hidden");
+}
+
+function createGiftAppButton({ appKey, title, subtitle, directLink, phone, fallbackAppUrl }) {
+  const hasDirect = typeof directLink === "string" && directLink.startsWith("https://");
+  const cleanPhone = String(phone || "").trim();
+
+  const el = document.createElement(hasDirect ? "a" : "button");
+  el.className = `gift-app-btn gift-app-${appKey}`;
+  if (hasDirect) {
+    el.href = directLink;
+    el.target = "_blank";
+    el.rel = "noopener noreferrer";
+  } else {
+    el.type = "button";
+  }
+
+  const badge = document.createElement("span");
+  badge.className = `gift-app-logo gift-logo-${appKey}`;
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = appKey === "bit" ? "bit" : "PayBox";
+
+  const textWrap = document.createElement("span");
+  textWrap.className = "gift-app-text";
+  const mainSpan = document.createElement("span");
+  mainSpan.className = "gift-app-title";
+  mainSpan.textContent = title;
+  const subSpan = document.createElement("span");
+  subSpan.className = "gift-app-sub";
+  subSpan.textContent = subtitle || (hasDirect ? "פתיחה ישירה באפליקציה ↗" : cleanPhone);
+  if (!hasDirect && cleanPhone) subSpan.dir = "ltr";
+  textWrap.append(mainSpan, subSpan);
+
+  el.append(badge, textWrap);
+
+  if (!hasDirect && cleanPhone) {
+    el.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(cleanPhone);
+        showGiftToast(`המספר ${cleanPhone} הועתק ✓ — הדביקו באפליקציית ${title} לשליחת המתנה`);
+      } catch {
+        showGiftToast(`מספר להעברה ב-${title}: ${cleanPhone}`);
+      }
+      if (fallbackAppUrl) {
+        window.open(fallbackAppUrl, "_blank", "noopener,noreferrer");
+      }
+    });
+  } else if (hasDirect && cleanPhone) {
+    el.addEventListener("click", () => {
+      navigator.clipboard?.writeText(cleanPhone).catch(() => {});
+    });
+  }
+
+  return el;
+}
+
+function renderGiftButtons(cfg) {
+  if (!giftBox || !giftButtonsRow) return;
+  giftButtonsRow.innerHTML = "";
+  giftCopyToast.classList.add("hidden");
+
+  const bitLink = String(cfg?.bitLink || "").trim();
+  const bitPhone = String(cfg?.bitPhone || "").trim();
+  const payboxLink = String(cfg?.payboxLink || "").trim();
+  const payboxPhone = String(cfg?.payboxPhone || "").trim();
+
+  const hasBit = bitLink.startsWith("https://") || bitPhone.length >= 7;
+  const hasPaybox = payboxLink.startsWith("https://") || payboxPhone.length >= 7;
+
+  if (!hasBit && !hasPaybox) {
+    giftBox.classList.add("hidden");
+    return;
+  }
+
+  if (hasBit) {
+    giftButtonsRow.appendChild(createGiftAppButton({
+      appKey: "bit",
+      title: "ביט (bit)",
+      subtitle: bitLink.startsWith("https://") ? (bitPhone ? `למספר ${bitPhone} ↗` : "פתיחה ישירה ב-bit ↗") : `העתק מספר (${bitPhone}) ופתח bit`,
+      directLink: bitLink,
+      phone: bitPhone,
+      fallbackAppUrl: "https://www.bitpay.co.il/app/"
+    }));
+  }
+
+  if (hasPaybox) {
+    giftButtonsRow.appendChild(createGiftAppButton({
+      appKey: "paybox",
+      title: "פייבוקס (PayBox)",
+      subtitle: payboxLink.startsWith("https://") ? (payboxPhone ? `למספר ${payboxPhone} ↗` : "פתיחה ישירה ב-PayBox ↗") : `העתק מספר (${payboxPhone}) ופתח PayBox`,
+      directLink: payboxLink,
+      phone: payboxPhone,
+      fallbackAppUrl: "https://payboxapp.com/"
+    }));
+  }
+
+  giftBox.classList.remove("hidden");
 }
 
 // =========================================================================
@@ -469,10 +594,16 @@ async function loadGuestFromUrl() {
     const configPromise = weddingId
       ? getDoc(doc(db, "weddingPublic", weddingId)).catch(() => null)
       : Promise.resolve(null);
+    const mediaPromise = weddingId
+      ? getDoc(doc(db, "weddingPublicMedia", weddingId)).catch(() => null)
+      : Promise.resolve(null);
 
     if (!weddingId || !inviteToken || inviteToken.length < 16) {
-      const cfgSnap = await configPromise;
-      if (cfgSnap?.exists()) applyEventConfig(cfgSnap.data());
+      const [cfgSnap, mediaSnap] = await Promise.all([configPromise, mediaPromise]);
+      if (cfgSnap?.exists()) {
+        applyEventConfig(cfgSnap.data());
+        applyInvitationImageDisplay(cfgSnap.data(), mediaSnap?.exists() ? mediaSnap.data() : null);
+      }
       loadingState.classList.add("hidden");
       invalidLinkState.classList.remove("hidden");
       return;
@@ -480,13 +611,15 @@ async function loadGuestFromUrl() {
 
     currentInviteDocRef = doc(db, "weddings", weddingId, "invites", inviteToken);
 
-    const [cfgSnap, snap] = await Promise.all([
+    const [cfgSnap, mediaSnap, snap] = await Promise.all([
       configPromise,
+      mediaPromise,
       getDoc(currentInviteDocRef)
     ]);
 
     if (cfgSnap?.exists()) {
       applyEventConfig(cfgSnap.data());
+      applyInvitationImageDisplay(cfgSnap.data(), mediaSnap?.exists() ? mediaSnap.data() : null);
     }
 
     if (!snap.exists()) {

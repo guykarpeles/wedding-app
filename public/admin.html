@@ -342,6 +342,9 @@
           <button type="button" class="studio-tab is-active" data-tab="guests" role="tab" aria-selected="true">
             מאגר מוזמנים
           </button>
+          <button type="button" class="studio-tab" data-tab="seating" role="tab" aria-selected="false">
+            🪑 סידור שולחנות
+          </button>
           <button type="button" class="studio-tab" data-tab="ai" role="tab" aria-selected="false">
             ✨ בוט AI להוספה
           </button>
@@ -514,8 +517,9 @@
             </div>
           </div>
           <p class="template-tip">
-            המערכת תחליף אוטומטית את <span class="code-chip">{name}</span> בשם המוזמן ואת
-            <span class="code-chip">{link}</span> בקישור האישי שלו לחתונה זו.
+            המערכת תחליף אוטומטית את <span class="code-chip">{name}</span> בשם המוזמן, את
+            <span class="code-chip">{link}</span> בקישור האישי שלו ואת
+            <span class="code-chip">{table}</span> במספר השולחן שלו (לשליחה ביום האירוע).
           </p>
 
           <div id="template-feedback" class="alert hidden" role="status"></div>
@@ -682,6 +686,112 @@
         </div>
       </section>
 
+      <!-- טאב 2: סידור שולחנות והושבה חכמה לפי קטגוריות -->
+      <div id="tab-panel-seating" class="tab-panel hidden">
+        <section class="card" aria-labelledby="seating-heading">
+          <div class="template-header">
+            <h2 id="seating-heading">🪑 סידור שולחנות והושבה אוטומטית</h2>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="export-seating-pdf-btn" class="btn btn-secondary btn-sm">
+                📄 דוח הושבה ל-PDF
+              </button>
+              <button type="button" id="clear-seating-btn" class="btn btn-danger-outline btn-sm">
+                איפוס שיבוץ
+              </button>
+            </div>
+          </div>
+          <p class="template-tip">
+            הגדירו את השולחנות באולם (למשל 5 שולחנות של 10), ולחצו על <strong>שיבוץ אוטומטי לפי קטגוריות</strong> — המערכת תשמור משפחות יחד ותקבץ כל צד וקטגוריה בשולחנות משלהם (ועדיין תוכלו להזיז כל מוזמן ידנית).
+          </p>
+
+          <div id="seating-feedback" class="alert hidden" role="status"></div>
+
+          <!-- מדדי הושבה בזמן אמת -->
+          <div class="seating-stats-strip">
+            <div class="seating-stat-chip">
+              <span class="seating-stat-lbl">שולחנות</span>
+              <strong id="seat-stat-tables">0</strong>
+            </div>
+            <div class="seating-stat-chip">
+              <span class="seating-stat-lbl">סה״כ מקומות</span>
+              <strong id="seat-stat-capacity">0</strong>
+            </div>
+            <div class="seating-stat-chip is-good">
+              <span class="seating-stat-lbl">משובצים</span>
+              <strong id="seat-stat-seated">0</strong>
+            </div>
+            <div class="seating-stat-chip is-warn">
+              <span class="seating-stat-lbl">ממתינים לשיבוץ</span>
+              <strong id="seat-stat-unassigned">0</strong>
+            </div>
+            <div class="seating-stat-chip">
+              <span class="seating-stat-lbl">מקומות פנויים</span>
+              <strong id="seat-stat-free">0</strong>
+            </div>
+          </div>
+
+          <!-- הוספת שולחנות מהירה + שיבוץ אוטומטי -->
+          <div class="seating-controls-grid">
+            <div class="seating-control-box">
+              <div class="wa-media-label">הקמת שולחנות מהירה</div>
+              <div class="seating-batch-row">
+                <div>
+                  <label for="batch-tables-count" class="form-label">כמות שולחנות</label>
+                  <input type="number" id="batch-tables-count" class="form-control" value="5" min="1" max="80">
+                </div>
+                <div>
+                  <label for="batch-tables-capacity" class="form-label">מקומות בשולחן</label>
+                  <input type="number" id="batch-tables-capacity" class="form-control" value="10" min="2" max="30">
+                </div>
+                <button type="button" id="add-batch-tables-btn" class="btn btn-primary btn-sm">
+                  + הוסף שולחנות
+                </button>
+              </div>
+              <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="add-single-table-btn" class="btn btn-secondary btn-sm">
+                  + הוסף שולחן מותאם אישית
+                </button>
+                <button type="button" id="delete-all-tables-btn" class="btn btn-danger-outline btn-sm">
+                  מחק את כל השולחנות
+                </button>
+              </div>
+            </div>
+
+            <div class="seating-control-box seating-auto-box">
+              <div class="wa-media-label">שיבוץ חכם לפי צד וקטגוריות</div>
+              <label class="wa-media-toggle" style="margin-top: 6px;">
+                <input type="checkbox" id="seat-include-pending-checkbox">
+                <span>כלול גם מוזמנים ש"טרם ענו" (לתכנון מוקדם — כמקום 1 לרשומה)</span>
+              </label>
+              <label class="wa-media-toggle" style="margin-top: 4px;">
+                <input type="checkbox" id="seat-auto-add-tables-checkbox" checked>
+                <span>הוסף שולחנות אוטומטית אם חסר מקום</span>
+              </label>
+              <div style="margin-top: 12px;">
+                <button type="button" id="auto-seat-btn" class="btn btn-primary btn-full">
+                  ✨ שבץ אוטומטית לפי קטגוריות
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- מאגר מוזמנים ממתינים לשיבוץ -->
+          <div id="seating-unassigned-box" class="seating-unassigned-box">
+            <div class="seating-unassigned-header">
+              <h3>ממתינים לשיבוץ (<span id="unassigned-guests-count">0</span>)</h3>
+              <span class="field-hint" style="margin-top: 0;">בחרו שולחן ליד כל מוזמן או לחצו על "שבץ אוטומטית" למעלה.</span>
+            </div>
+            <div id="seating-unassigned-list" class="seating-unassigned-list"></div>
+          </div>
+
+          <!-- כרטיסי השולחנות -->
+          <div id="seating-tables-empty" class="empty-state hidden">
+            <p>עדיין לא הוגדרו שולחנות לחתונה זו. הזינו למעלה כמות שולחנות ומקומות (למשל 5 שולחנות של 10) ולחצו "+ הוסף שולחנות"!</p>
+          </div>
+          <div id="seating-tables-grid" class="seating-tables-grid"></div>
+        </section>
+      </div>
+
       <!-- טאב 4: עריכת פרטי ההזמנה של חתונה זו -->
       <div id="tab-panel-invite" class="tab-panel hidden">
         <section class="card" aria-labelledby="event-editor-heading">
@@ -696,6 +806,40 @@
           <div id="event-config-feedback" class="alert hidden" role="status"></div>
 
           <form id="event-config-form" class="event-editor-grid" novalidate>
+            <!-- בחירת תצוגת ההזמנה: טקסטואלית או תמונת הזמנה מעוצבת -->
+            <div class="full-span wa-media-box" style="margin-top: 0;">
+              <div class="wa-media-top">
+                <div>
+                  <div class="wa-media-label">סוג ההזמנה שהאורחים רואים בראש הדף</div>
+                  <span class="field-hint">בחרו בין ההזמנה הטקסטואלית המעוצבת שלנו לבין העלאת תמונת הזמנה מוכנה שעיצבתם.</span>
+                </div>
+                <select id="cfg-invite-mode" class="form-control" style="width: auto; min-width: 15rem;">
+                  <option value="text">הזמנה טקסטואלית מעוצבת (ברירת מחדל)</option>
+                  <option value="image">תמונת הזמנה שהעלינו</option>
+                </select>
+              </div>
+
+              <div id="invite-page-image-box" class="invite-page-image-box hidden">
+                <div class="wa-media-top" style="margin-top: 12px;">
+                  <div>
+                    <div class="wa-media-label">קובץ תמונת ההזמנה לדף האורחים</div>
+                    <span class="field-hint">תוצג בגודל מלא ואיכותי בראש הקישור האישי של כל אורח (JPG / PNG / WebP).</span>
+                  </div>
+                  <div class="wa-media-actions">
+                    <input type="file" id="invite-page-image-input" class="sr-only" accept="image/jpeg,image/png,image/webp">
+                    <button type="button" id="invite-page-upload-btn" class="btn btn-secondary btn-sm">🖼️ העלה תמונת הזמנה</button>
+                    <button type="button" id="invite-page-remove-btn" class="btn btn-danger-outline btn-sm hidden">הסר תמונה</button>
+                  </div>
+                </div>
+                <img id="invite-page-preview-img" class="template-preview-img hidden" alt="תצוגה מקדימה של תמונת ההזמנה">
+                <div id="invite-page-media-feedback" class="alert hidden" style="margin-top: 10px; margin-bottom: 0;" role="status"></div>
+                <label class="wa-media-toggle">
+                  <input type="checkbox" id="cfg-show-meta-with-image" checked>
+                  <span>הצג כפתורי ניווט Waze, שמירה ביומן וספירה לאחור מתחת לתמונת ההזמנה</span>
+                </label>
+              </div>
+            </div>
+
             <div>
               <label for="cfg-badge" class="form-label">כותרת תגית למעלה <span class="required-star">*</span></label>
               <input type="text" id="cfg-badge" class="form-control" required maxlength="60">
@@ -732,6 +876,33 @@
               <label for="cfg-waze-url" class="form-label">קישור ניווט ל-Waze או Google Maps (אופציונלי)</label>
               <input type="url" id="cfg-waze-url" class="form-control" dir="ltr" placeholder="https://waze.com/ul/..." maxlength="300">
             </div>
+
+            <!-- מתנה בביט / פייבוקס (מוצג במסך התודה אחרי שהאורח מאשר הגעה) -->
+            <div class="full-span wa-media-box" style="margin-top: 4px;">
+              <div class="wa-media-label">🎁 מתנות באפליקציה — ביט (bit) ופייבוקס (PayBox) (אופציונלי)</div>
+              <span class="field-hint" style="margin-bottom: 12px;">
+                מלאו את האפליקציה שתרצו להציג (אחת מהן או שתיהן — השאירו ריק כדי לא להציג). האייקונים יוצגו לאורח במסך התודה מיד אחרי אישור ההגעה. הדבקת קישור ישיר תפתח את האפליקציה ישר לחשבון שלכם!
+              </span>
+              <div class="event-editor-grid">
+                <div>
+                  <label for="cfg-bit-link" class="form-label">קישור ישיר ל-bit (מומלץ לפתיחה ישירה)</label>
+                  <input type="url" id="cfg-bit-link" class="form-control" dir="ltr" placeholder="https://www.bitpay.co.il/app/me/..." maxlength="300">
+                </div>
+                <div>
+                  <label for="cfg-bit-phone" class="form-label">מספר טלפון ל-bit (אופציונלי)</label>
+                  <input type="tel" id="cfg-bit-phone" class="form-control" dir="ltr" placeholder="050-1234567" maxlength="25">
+                </div>
+                <div>
+                  <label for="cfg-paybox-link" class="form-label">קישור ישיר ל-PayBox (קבוצת/דף המתנות)</label>
+                  <input type="url" id="cfg-paybox-link" class="form-control" dir="ltr" placeholder="https://payboxapp.page.link/..." maxlength="300">
+                </div>
+                <div>
+                  <label for="cfg-paybox-phone" class="form-label">מספר טלפון ל-PayBox (אופציונלי)</label>
+                  <input type="tel" id="cfg-paybox-phone" class="form-control" dir="ltr" placeholder="050-1234567" maxlength="25">
+                </div>
+              </div>
+            </div>
+
             <div class="full-span">
               <button type="submit" id="save-event-config-btn" class="btn btn-primary">שמור פרטי הזמנה</button>
             </div>

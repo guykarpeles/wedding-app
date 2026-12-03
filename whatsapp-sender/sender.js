@@ -366,6 +366,20 @@ async function processWeddingSendJob(weddingId, session, jobId, job) {
     }
   }
 
+  // טעינת מפת שולחנות לצורך החלפת המשתנה {table} בהודעות יום האירוע
+  const tableNumberById = new Map();
+  try {
+    const seatingSnap = await getDoc(doc(db, "weddings", weddingId, "seating", "plan"));
+    if (seatingSnap.exists()) {
+      const tablesArr = seatingSnap.data()?.tables;
+      if (Array.isArray(tablesArr)) {
+        tablesArr.forEach((t) => {
+          if (t?.id && t?.number !== undefined) tableNumberById.set(t.id, String(t.number));
+        });
+      }
+    }
+  } catch {}
+
   try {
     await updateDoc(jobRef, {
       status: "running",
@@ -418,9 +432,11 @@ async function processWeddingSendJob(weddingId, session, jobId, job) {
           } else {
             const inviteToken = guest.inviteToken || guestId;
             const personalLink = `${baseUrl}/?g=${encodeURIComponent(`${weddingId}.${inviteToken}`)}`;
+            const tableNum = (guest.tableId && tableNumberById.get(guest.tableId)) || "טרם שובץ";
             const message = template
               .replaceAll("{name}", guestName)
-              .replaceAll("{link}", personalLink);
+              .replaceAll("{link}", personalLink)
+              .replaceAll("{table}", tableNum);
 
             if (inviteMedia) {
               await session.client.sendMessage(numberId._serialized, inviteMedia, { caption: message });
