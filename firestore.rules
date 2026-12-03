@@ -272,7 +272,7 @@ service cloud.firestore {
       // Private Guest List (PII: phone numbers)
       match /guests/{guestId} {
         allow read: if isWeddingAdmin(weddingId) || isSenderBot();
-        allow create: if isWeddingAdmin(weddingId) && isValidGuestDoc(request.resource.data);
+        allow create: if (isWeddingAdmin(weddingId) || isSenderBot()) && isValidGuestDoc(request.resource.data);
         allow update: if (
             isWeddingAdmin(weddingId) &&
             isValidGuestDoc(request.resource.data) &&
@@ -287,7 +287,7 @@ service cloud.firestore {
       match /invites/{inviteToken} {
         allow list: if isWeddingAdmin(weddingId);
         allow get: if isWeddingAdmin(weddingId) || (isAuthenticated() && inviteToken.size() >= 16);
-        allow create: if isWeddingAdmin(weddingId) &&
+        allow create: if (isWeddingAdmin(weddingId) || isSenderBot()) &&
           inviteToken.size() >= 16 && inviteToken.size() <= 64 &&
           isValidInviteDoc(request.resource.data);
         allow update: if (isWeddingAdmin(weddingId) && isValidInviteDoc(request.resource.data)) || (

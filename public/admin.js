@@ -199,6 +199,8 @@ const newGuestPhoneInput = document.getElementById("new-guest-phone");
 const newGuestSideSelect = document.getElementById("new-guest-side");
 const newGuestCategorySelect = document.getElementById("new-guest-category");
 const addGuestBtn = document.getElementById("add-guest-btn");
+const importContactsBtn = document.getElementById("import-contacts-btn");
+const vcfFileInput = document.getElementById("vcf-file-input");
 const addGuestFeedback = document.getElementById("add-guest-feedback");
 const toggleBulkBtn = document.getElementById("toggle-bulk-btn");
 const bulkImportBox = document.getElementById("bulk-import-box");
@@ -1519,6 +1521,191 @@ addGuestForm.addEventListener("submit", async (event) => {
     addGuestBtn.disabled = false;
     addGuestBtn.textContent = "+ הוסף למאגר";
   }
+});
+
+// =========================================================================
+// ייבוא מהיר מאנשי קשר בטלפון (Contact Picker API) או מקובץ vCard (.vcf)
+// =========================================================================
+
+function formatPhoneDisplayBrowser(rawPhone) {
+  const digits = normalizePhoneDigits(rawPhone);
+  let local = digits;
+  if (local.startsWith("00972")) local = "0" + local.slice(5);
+  else if (local.startsWith("972")) local = "0" + local.slice(3);
+  if (/^05\d{8}$/.test(local)) return `${local.slice(0, 3)}-${local.slice(3)}`;
+  if (/^0[23489]\d{7}$/.test(local)) return `${local.slice(0, 2)}-${local.slice(2)}`;
+  if (digits.length >= 7 && digits.length <= 15) return String(rawPhone || "").trim().slice(0, 25);
+  return "";
+}
+
+function decodeQuotedPrintableUtf8Browser(str) {
+  const cleaned = String(str || "").replace(/=\r?\n/g, "");
+  const bytes = [];
+  const encoder = new TextEncoder();
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+      bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else {
+      const code = cleaned.charCodeAt(i);
+      if (code < 128) bytes.push(code);
+      else for (const b of encoder.encode(cleaned[i])) bytes.push(b);
+    }
+  }
+  return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+}
+
+function parseVCardTextBrowser(vcfContent) {
+  const blocks = String(vcfContent || "").match(/BEGIN:VCARD[\s\S]*?END:VCARD/gi) || [];
+  const contacts = [];
+
+  for (const block of blocks) {
+    const unfolded = block.replace(/=\r?\n/g, "").replace(/\r?\n[ \t]/g, "");
+    const lines = unfolded.split(/\r?\n/);
+    let fnName = "";
+    let nName = "";
+    const rawPhones = [];
+
+    for (const line of lines) {
+      const colonIdx = line.indexOf(":");
+      if (colonIdx === -1) continue;
+      const header = line.slice(0, colonIdx).toUpperCase();
+      let value = line.slice(colonIdx + 1).trim();
+      if (!value) continue;
+
+      if (header.includes("QUOTED-PRINTABLE")) {
+        value = decodeQuotedPrintableUtf8Browser(value);
+      }
+      value = value.replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, " ").trim();
+      const baseKey = header.split(";")[0].replace(/^ITEM\d+\./, "");
+
+      if (baseKey === "FN" && !fnName) {
+        fnName = value;
+      } else if (baseKey === "N" && !nName) {
+        const parts = value.split(";").map((s) => s.trim()).filter(Boolean);
+        if (parts.length >= 2) nName = `${parts[1]} ${parts[0]}`.trim();
+        else if (parts.length === 1) nName = parts[0];
+      } else if (baseKey === "TEL") {
+        const waidMatch = header.match(/WAID=(\d{7,15})/);
+        if (waidMatch) rawPhones.push(waidMatch[1]);
+        rawPhones.push(value);
+      }
+    }
+
+    const fullName = (fnName || nName || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    let phone = "";
+    for (const candidate of rawPhones) {
+      if (/^9725\d{8}$/.test(formatPhoneForWhatsApp(candidate))) {
+        phone = formatPhoneDisplayBrowser(candidate);
+        break;
+      }
+    }
+    if (!phone) {
+      for (const candidate of rawPhones) {
+        const formatted = formatPhoneDisplayBrowser(candidate);
+        if (formatted) { phone = formatted; break; }
+      }
+    }
+    if (fullName || phone) contacts.push({ fullName, phone });
+  }
+  return contacts;
+}
+
+async function importParsedContactsBatch(rawContacts) {
+  addGuestFeedback.classList.add("hidden");
+  if (!rawContacts || rawContacts.length === 0) {
+    showFeedback(addGuestFeedback, "לא נמצאו אנשי קשר תקינים בקובץ או בבחירה.", true);
+    return;
+  }
+
+  const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
+  const side = newGuestSideSelect.value || "";
+  const category = newGuestCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (newGuestCategorySelect.value || "");
+  const toCreate = [];
+  let dupCount = 0;
+  let invalidCount = 0;
+
+  for (const item of rawContacts) {
+    const name = String(item.fullName || "").trim().slice(0, 100);
+    const phone = formatPhoneDisplayBrowser(item.phone || "");
+    const norm = formatPhoneForWhatsApp(phone);
+    if (name.length < 1 || !norm || phone.length < 7) {
+      invalidCount += 1;
+      continue;
+    }
+    if (existingPhones.has(norm)) {
+      dupCount += 1;
+      continue;
+    }
+    existingPhones.add(norm);
+    toCreate.push({ name, phone });
+  }
+
+  if (toCreate.length === 0) {
+    const reason = dupCount > 0 ? `כל ${dupCount} אנשי הקשר כבר קיימים במאגר.` : "לא נמצאו אנשי קשר עם מספר טלפון תקין.";
+    showFeedback(addGuestFeedback, reason, true);
+    return;
+  }
+
+  importContactsBtn.disabled = true;
+  importContactsBtn.textContent = `מייבא ${toCreate.length} אנשי קשר...`;
+  try {
+    await Promise.all(toCreate.map((c) => createGuestRecord(c.name, c.phone, side, category)));
+    triggerHaptic(12);
+    const notes = [];
+    if (dupCount > 0) notes.push(`${dupCount} כבר היו במאגר`);
+    if (invalidCount > 0) notes.push(`${invalidCount} ללא מספר תקין`);
+    const extra = notes.length > 0 ? ` (${notes.join(", ")})` : "";
+    showFeedback(addGuestFeedback, `מעולה! נוספו ${toCreate.length} מוזמנים ישירות מאנשי הקשר${extra}!`, false);
+  } catch (err) {
+    console.error("Import contacts error:", err);
+    showFeedback(addGuestFeedback, "שגיאה בייבוא אנשי הקשר.", true);
+  } finally {
+    importContactsBtn.disabled = false;
+    importContactsBtn.textContent = "📇 ייבוא מאנשי קשר";
+  }
+}
+
+importContactsBtn.addEventListener("click", async () => {
+  addGuestFeedback.classList.add("hidden");
+  const supportsContactPicker = "contacts" in navigator && "ContactsManager" in window;
+  if (supportsContactPicker) {
+    try {
+      const picked = await navigator.contacts.select(["name", "tel"], { multiple: true });
+      if (!picked || picked.length === 0) return;
+      const mapped = picked.map((entry) => {
+        const name = Array.isArray(entry.name) ? (entry.name[0] || "") : String(entry.name || "");
+        const tels = Array.isArray(entry.tel) ? entry.tel : [];
+        let phone = "";
+        for (const t of tels) {
+          if (/^9725\d{8}$/.test(formatPhoneForWhatsApp(t))) { phone = t; break; }
+        }
+        if (!phone && tels.length > 0) phone = tels[0];
+        return { fullName: name, phone };
+      });
+      await importParsedContactsBatch(mapped);
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      // Fallback to .vcf file picker if Contact Picker fails on this browser
+    }
+  }
+  vcfFileInput.click();
+});
+
+vcfFileInput.addEventListener("change", async () => {
+  const files = Array.from(vcfFileInput.files || []);
+  vcfFileInput.value = "";
+  if (files.length === 0) return;
+
+  const allParsed = [];
+  for (const file of files) {
+    try {
+      const text = await file.text();
+      allParsed.push(...parseVCardTextBrowser(text));
+    } catch {}
+  }
+  await importParsedContactsBatch(allParsed);
 });
 
 toggleBulkBtn.addEventListener("click", () => {

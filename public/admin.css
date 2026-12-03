@@ -1089,6 +1089,20 @@ textarea.form-control {
   align-items: end;
 }
 
+.contacts-tip-strip {
+  margin-top: 0.9rem;
+  padding: 0.72rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-secondary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.contacts-tip-strip strong {
+  color: var(--ink-primary);
+}
+
 .bulk-import-box {
   margin-top: 1.15rem;
   padding-top: 1.15rem;

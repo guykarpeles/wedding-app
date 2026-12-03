@@ -364,6 +364,10 @@
           <div class="template-header">
             <h2 id="add-guest-heading">הוספת מוזמנים למאגר</h2>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input type="file" id="vcf-file-input" class="sr-only" accept=".vcf,text/vcard,text/x-vcard" multiple>
+              <button type="button" id="import-contacts-btn" class="btn btn-secondary btn-sm">
+                📇 ייבוא מאנשי קשר
+              </button>
               <button type="button" id="open-categories-btn" class="btn btn-secondary btn-sm">
                 🏷️ ניהול קטגוריות
               </button>
@@ -405,6 +409,12 @@
 
             <button type="submit" id="add-guest-btn" class="btn btn-primary">+ הוסף למאגר</button>
           </form>
+
+          <div class="contacts-tip-strip">
+            <strong>📱 הוספה מהירה מאנשי קשר בוואטסאפ:</strong>
+            כשהוואטסאפ של חתונה זו מחובר, פתחו בטלפון את הצ׳אט <strong>"הודעות לעצמי"</strong> ושלחו אליו אנשי קשר (<span class="code-chip">📎 ← איש קשר</span>) — הם יתווספו למאגר אוטומטית!
+            רוצים לשייך גם צד וקטגוריה? שלחו לפני כן הודעה כמו <span class="code-chip">#חתן חברים מהבית</span> או <span class="code-chip">#כלה חברי הורים</span>.
+          </div>
 
           <div id="bulk-import-box" class="bulk-import-box hidden">
             <div class="bulk-category-row">
