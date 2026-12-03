@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import pkg from "whatsapp-web.js";
 import QRCode from "qrcode";
 import { initializeApp } from "firebase/app";
@@ -9,9 +8,7 @@ import {
   getFirestore,
   collection,
   doc,
-  addDoc,
   getDoc,
-  getDocs,
   setDoc,
   updateDoc,
   query,
@@ -87,247 +84,6 @@ function formatPhoneForWhatsApp(rawPhone) {
   if (digits.startsWith("00972")) return "972" + digits.slice(5);
   if (digits.startsWith("0")) return "972" + digits.slice(1);
   return digits;
-}
-
-function formatIsraeliDisplayPhone(rawPhone) {
-  const digits = String(rawPhone || "").replace(/\D/g, "");
-  let local = digits;
-  if (local.startsWith("00972")) local = "0" + local.slice(5);
-  else if (local.startsWith("972")) local = "0" + local.slice(3);
-
-  if (/^05\d{8}$/.test(local)) return `${local.slice(0, 3)}-${local.slice(3)}`;
-  if (/^0[23489]\d{7}$/.test(local)) return `${local.slice(0, 2)}-${local.slice(2)}`;
-  if (digits.length >= 7 && digits.length <= 15) return String(rawPhone || "").trim().slice(0, 25);
-  return "";
-}
-
-function decodeQuotedPrintableUtf8(str) {
-  const cleaned = String(str || "").replace(/=\r?\n/g, "");
-  const bytes = [];
-  for (let i = 0; i < cleaned.length; i++) {
-    if (cleaned[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
-      bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else {
-      const code = cleaned.charCodeAt(i);
-      if (code < 128) {
-        bytes.push(code);
-      } else {
-        for (const b of Buffer.from(cleaned[i], "utf8")) bytes.push(b);
-      }
-    }
-  }
-  return Buffer.from(bytes).toString("utf8");
-}
-
-function parseSingleVCard(vcardText) {
-  const unfolded = String(vcardText || "")
-    .replace(/=\r?\n/g, "")
-    .replace(/\r?\n[ \t]/g, "");
-  const lines = unfolded.split(/\r?\n/);
-
-  let fnName = "";
-  let nName = "";
-  const rawPhones = [];
-
-  for (const line of lines) {
-    const colonIdx = line.indexOf(":");
-    if (colonIdx === -1) continue;
-    const header = line.slice(0, colonIdx).toUpperCase();
-    let value = line.slice(colonIdx + 1).trim();
-    if (!value) continue;
-
-    const isQP = header.includes("QUOTED-PRINTABLE");
-    if (isQP) value = decodeQuotedPrintableUtf8(value);
-    value = value.replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, " ").trim();
-
-    const baseKey = header.split(";")[0].replace(/^ITEM\d+\./, "");
-
-    if (baseKey === "FN" && !fnName) {
-      fnName = value;
-    } else if (baseKey === "N" && !nName) {
-      const parts = value.split(";").map((s) => s.trim()).filter(Boolean);
-      if (parts.length >= 2) nName = `${parts[1]} ${parts[0]}`.trim();
-      else if (parts.length === 1) nName = parts[0];
-    } else if (baseKey === "TEL") {
-      const waidMatch = header.match(/WAID=(\d{7,15})/);
-      if (waidMatch) rawPhones.push(waidMatch[1]);
-      rawPhones.push(value);
-    }
-  }
-
-  const fullName = (fnName || nName || "").replace(/\s+/g, " ").trim().slice(0, 100);
-
-  // Prefer Israeli mobile (05x / 9725x), then Israeli landline, then any valid 7-15 digit phone
-  let chosenPhone = "";
-  for (const candidate of rawPhones) {
-    const norm = formatPhoneForWhatsApp(candidate);
-    if (/^9725\d{8}$/.test(norm)) {
-      chosenPhone = formatIsraeliDisplayPhone(candidate);
-      break;
-    }
-  }
-  if (!chosenPhone) {
-    for (const candidate of rawPhones) {
-      const formatted = formatIsraeliDisplayPhone(candidate);
-      if (formatted) {
-        chosenPhone = formatted;
-        break;
-      }
-    }
-  }
-
-  return { fullName, phone: chosenPhone };
-}
-
-function parseVCardsList(vCardsArray) {
-  const results = [];
-  for (const raw of vCardsArray || []) {
-    const text = String(raw || "");
-    const blocks = text.match(/BEGIN:VCARD[\s\S]*?END:VCARD/gi);
-    if (blocks && blocks.length > 0) {
-      for (const b of blocks) results.push(parseSingleVCard(b));
-    } else if (text.trim()) {
-      results.push(parseSingleVCard(text));
-    }
-  }
-  return results;
-}
-
-function getSideHebrewLabel(side) {
-  if (side === "groom") return "חתן";
-  if (side === "bride") return "כלה";
-  if (side === "shared") return "משותף";
-  return "";
-}
-
-function isSelfChatMessage(client, msg) {
-  if (!msg || !msg.fromMe) return false;
-  const to = String(msg.to || "");
-  const from = String(msg.from || "");
-  if (!to || to.endsWith("@g.us") || to === "status@broadcast") return false;
-  const myWid = client.info?.wid?._serialized || "";
-  const myUser = client.info?.wid?.user || "";
-  return from === to || (myWid && to === myWid) || (myUser && to.startsWith(`${myUser}@`));
-}
-
-async function handleSelfChatContactImport(weddingId, session, msg) {
-  const label = weddingWatchers.get(weddingId)?.title || weddingId;
-  const body = String(msg.body || "").trim();
-
-  // מניעת לולאה אינסופית על הודעות אישור שהבוט עצמו שלח
-  if (/^(✅|ℹ️|🏷️|⚠️|🤖)/.test(body)) return;
-
-  // פקודת תיוג צד/קטגוריה אופציונלית בצ׳אט עם עצמי: #חתן חברים מהבית / #כלה חברי הורים / #ללא
-  if (msg.type === "chat" && /^#(חתן|כלה|משותף|ללא)(\s+.*)?$/.test(body)) {
-    const match = body.match(/^#(חתן|כלה|משותף|ללא)(?:\s+(.*))?$/);
-    const tag = match[1];
-    const cat = String(match[2] || "").replace(/^[\-–—:]+\s*/, "").trim().slice(0, 60);
-
-    if (tag === "ללא") {
-      session.importSide = "";
-      session.importCategory = "";
-      await msg.reply("🏷️ השיוך האוטומטי אופס — אנשי הקשר הבאים יתווספו ללא צד/קטגוריה.");
-      return;
-    }
-
-    session.importSide = tag === "חתן" ? "groom" : tag === "כלה" ? "bride" : "shared";
-    session.importCategory = cat;
-    const tagLabel = [getSideHebrewLabel(session.importSide), session.importCategory].filter(Boolean).join(" • ");
-    await msg.reply(`🏷️ הוגדר שיוך אוטומטי לאנשי הקשר הבאים בחתונה "${label}":\n*${tagLabel}*\n\nעכשיו פשוט שלח כאן אנשי קשר (📎 ← איש קשר) והם יתווספו מיד!`);
-    return;
-  }
-
-  const isVCardMsg =
-    msg.type === "vcard" ||
-    msg.type === "multi_vcard" ||
-    (Array.isArray(msg.vCards) && msg.vCards.length > 0) ||
-    body.includes("BEGIN:VCARD");
-
-  if (!isVCardMsg) return;
-
-  const rawCards = Array.isArray(msg.vCards) && msg.vCards.length > 0 ? msg.vCards : [body];
-  const parsed = parseVCardsList(rawCards);
-  if (parsed.length === 0) return;
-
-  try {
-    const existingSnap = await getDocs(collection(db, "weddings", weddingId, "guests"));
-    const existingPhones = new Set();
-    existingSnap.forEach((docSnap) => {
-      const p = formatPhoneForWhatsApp(docSnap.data()?.phone || "");
-      if (p) existingPhones.add(p);
-    });
-
-    const addedNames = [];
-    const duplicateNames = [];
-    const invalidNames = [];
-
-    for (const contact of parsed) {
-      const name = contact.fullName || "";
-      const phone = contact.phone || "";
-      const norm = formatPhoneForWhatsApp(phone);
-
-      if (name.length < 1 || !norm || phone.length < 7) {
-        invalidNames.push(name || "איש קשר ללא מספר תקין");
-        continue;
-      }
-
-      if (existingPhones.has(norm)) {
-        duplicateNames.push(name);
-        continue;
-      }
-
-      existingPhones.add(norm);
-      const inviteToken = crypto.randomBytes(16).toString("hex");
-
-      await setDoc(doc(db, "weddings", weddingId, "invites", inviteToken), {
-        displayName: name,
-        status: "pending",
-        adultsCount: 0,
-        childrenCount: 0,
-        dietary: "ללא הגבלה",
-        notes: "",
-        respondedAt: null
-      });
-
-      await addDoc(collection(db, "weddings", weddingId, "guests"), {
-        fullName: name,
-        phone,
-        side: session.importSide || "",
-        category: session.importCategory || "",
-        inviteToken,
-        invitationSent: false,
-        invitedAt: null,
-        lastSendError: "",
-        createdAt: serverTimestamp()
-      });
-
-      addedNames.push(`${name} (${phone})`);
-    }
-
-    const lines = [];
-    if (addedNames.length > 0) {
-      const tagLabel = [getSideHebrewLabel(session.importSide), session.importCategory].filter(Boolean).join(" • ");
-      const tagSuffix = tagLabel ? ` [${tagLabel}]` : "";
-      lines.push(`✅ נוספו אוטומטית ${addedNames.length} מוזמנים לחתונה "${label}"${tagSuffix}:`);
-      addedNames.slice(0, 15).forEach((entry) => lines.push(`• ${entry}`));
-      if (addedNames.length > 15) lines.push(`...ועוד ${addedNames.length - 15} נוספים`);
-      console.log(`📇 [${label}] נוספו ${addedNames.length} מוזמנים אוטומטית משליחת אנשי קשר בוואטסאפ!`);
-    }
-    if (duplicateNames.length > 0) {
-      lines.push(`ℹ️ כבר קיימים במאגר (${duplicateNames.length}): ${duplicateNames.slice(0, 8).join(", ")}${duplicateNames.length > 8 ? "..." : ""}`);
-    }
-    if (invalidNames.length > 0) {
-      lines.push(`⚠️ לא נוספו (${invalidNames.length} — חסר מספר טלפון תקין): ${invalidNames.slice(0, 5).join(", ")}`);
-    }
-
-    if (lines.length > 0) {
-      await msg.reply(lines.join("\n"));
-    }
-  } catch (err) {
-    console.error(`✗ [${label}] שגיאה בהוספת אנשי קשר מוואטסאפ:`, err.message);
-    await msg.reply(`⚠️ שגיאה בהוספת אנשי הקשר למאגר: ${err.message}`).catch(() => {});
-  }
 }
 
 function randomDelayMs() {
@@ -441,9 +197,7 @@ async function startWeddingSession(weddingId) {
     connectedPhone: "",
     isSending: false,
     jobQueue: [],
-    enqueuedJobIds: new Set(),
-    importSide: "",
-    importCategory: ""
+    enqueuedJobIds: new Set()
   };
   sessions.set(weddingId, session);
 
@@ -520,16 +274,6 @@ async function startWeddingSession(weddingId) {
       lastError: ""
     });
     drainWeddingJobQueue(weddingId);
-  });
-
-  // קליטת אנשי קשר (vCard) הנשלחים לצ׳אט "הודעות לעצמי" והוספתם אוטומטית למאגר של חתונה זו
-  client.on("message_create", async (msg) => {
-    try {
-      if (!isSelfChatMessage(client, msg)) return;
-      await handleSelfChatContactImport(weddingId, session, msg);
-    } catch (err) {
-      console.error(`⚠ [${label}] שגיאה בקליטת הודעת איש קשר:`, err.message);
-    }
   });
 
   try {

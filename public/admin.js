@@ -483,14 +483,6 @@ if (themeToggleBtn) {
   });
 }
 
-// Scroll-aware translucent top chrome (§12 Scroll edge effects, not hard dividers)
-function updateTopbarScrollState() {
-  if (!studioTopbar) return;
-  studioTopbar.classList.toggle("is-scrolled", window.scrollY > 8);
-}
-window.addEventListener("scroll", updateTopbarScrollState, { passive: true });
-updateTopbarScrollState();
-
 // Interruptible Spring-Driven Segmented Control Thumb (§3, §4)
 const tabThumbXSpring = createSpringDriver(0);
 const tabThumbWSpring = createSpringDriver(0);

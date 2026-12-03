@@ -714,28 +714,15 @@ textarea.form-control {
 }
 
 .studio-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 60;
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
-  margin: 0 -1rem 1.15rem;
-  padding: 0.9rem 1rem;
-  background: var(--surface-chrome);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border-bottom: 1px solid transparent;
-  transition: background-color var(--t-ui), box-shadow var(--t-ui), border-color var(--t-ui);
-}
-
-/* Scroll edge effect — appears ONLY when content actually scrolls underneath */
-.studio-topbar.is-scrolled {
-  background: var(--surface-chrome-scrolled);
-  border-bottom-color: var(--separator);
-  box-shadow: var(--shadow-chrome);
+  margin-bottom: 1.15rem;
+  padding: 1.1rem 0 0.9rem;
+  border-bottom: 1px solid var(--separator);
 }
 
 .studio-topbar-title {
@@ -2203,8 +2190,8 @@ textarea.form-control {
   }
 
   .studio-topbar {
-    margin: 0 -1.5rem 1.35rem;
-    padding: 1rem 1.5rem;
+    margin-bottom: 1.35rem;
+    padding: 1.35rem 0 1rem;
   }
 
   .card {
