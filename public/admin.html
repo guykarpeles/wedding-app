@@ -129,11 +129,76 @@
           <span class="field-hint">הקישור האישי של המוזמן ותשובת ההגעה שלו יישמרו ללא שינוי.</span>
         </div>
 
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-guest-side" class="form-label">צד</label>
+            <select id="edit-guest-side" class="form-control">
+              <option value="">ללא צד</option>
+              <option value="groom">חתן</option>
+              <option value="bride">כלה</option>
+              <option value="shared">משותף</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-guest-category" class="form-label">קטגוריה</label>
+            <select id="edit-guest-category" class="form-control">
+              <option value="">ללא קטגוריה</option>
+            </select>
+          </div>
+        </div>
+
         <div class="modal-footer-actions">
           <button type="submit" id="edit-guest-save-btn" class="btn btn-primary">שמור שינויים</button>
           <button type="button" id="edit-guest-cancel-btn" class="btn btn-secondary">ביטול</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       מודאל ניהול קטגוריות (צד חתן / צד כלה + תתי-קטגוריות מותאמות אישית)
+       ================================================================ -->
+  <div id="categories-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="categories-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h2 id="categories-modal-title">🏷️ ניהול קטגוריות מוזמנים</h2>
+        <button type="button" id="categories-close-btn" class="modal-close" aria-label="סגירה">&times;</button>
+      </div>
+      <p class="template-tip">
+        הוסיפו או הסירו תתי-קטגוריות מותאמות אישית תחת <strong>צד חתן</strong> ו<strong>צד כלה</strong> (למשל: חברים מהבית, חברי הורים, משפחה, צבא, עבודה).
+      </p>
+
+      <div id="categories-modal-feedback" class="alert hidden" role="status"></div>
+
+      <div class="categories-manager-grid">
+        <div class="category-side-card side-card-groom">
+          <div class="category-side-header">
+            <h3>צד חתן</h3>
+            <span id="cat-groom-count" class="side-count-pill">0 מוזמנים</span>
+          </div>
+          <div id="groom-categories-list" class="category-chips-list"></div>
+          <form id="add-groom-category-form" class="category-add-row" novalidate>
+            <input type="text" id="new-groom-category-input" class="form-control" placeholder="למשל: חברים מהבית, חברי הורים..." maxlength="60">
+            <button type="submit" class="btn btn-primary btn-sm">+ הוסף</button>
+          </form>
+        </div>
+
+        <div class="category-side-card side-card-bride">
+          <div class="category-side-header">
+            <h3>צד כלה</h3>
+            <span id="cat-bride-count" class="side-count-pill">0 מוזמנים</span>
+          </div>
+          <div id="bride-categories-list" class="category-chips-list"></div>
+          <form id="add-bride-category-form" class="category-add-row" novalidate>
+            <input type="text" id="new-bride-category-input" class="form-control" placeholder="למשל: חברים מהבית, חברי הורים..." maxlength="60">
+            <button type="submit" class="btn btn-primary btn-sm">+ הוסף</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions" style="margin-top: 18px;">
+        <button type="button" id="categories-done-btn" class="btn btn-secondary">סגירה</button>
+      </div>
     </div>
   </div>
 
@@ -288,9 +353,14 @@
         <section class="card" aria-labelledby="add-guest-heading">
           <div class="template-header">
             <h2 id="add-guest-heading">הוספת מוזמנים למאגר</h2>
-            <button type="button" id="toggle-bulk-btn" class="btn btn-secondary btn-sm">
-              הוספת הרבה מוזמנים בבת אחת
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="open-categories-btn" class="btn btn-secondary btn-sm">
+                🏷️ ניהול קטגוריות
+              </button>
+              <button type="button" id="toggle-bulk-btn" class="btn btn-secondary btn-sm">
+                הוספת הרבה מוזמנים בבת אחת
+              </button>
+            </div>
           </div>
 
           <div id="add-guest-feedback" class="alert hidden" role="status"></div>
@@ -306,10 +376,44 @@
               <input type="tel" id="new-guest-phone" class="form-control" dir="ltr" inputmode="tel" placeholder="050-1234567" required maxlength="20">
             </div>
 
+            <div>
+              <label for="new-guest-side" class="form-label">צד</label>
+              <select id="new-guest-side" class="form-control">
+                <option value="">ללא צד</option>
+                <option value="groom">חתן</option>
+                <option value="bride">כלה</option>
+                <option value="shared">משותף</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="new-guest-category" class="form-label">קטגוריה</label>
+              <select id="new-guest-category" class="form-control">
+                <option value="">ללא קטגוריה</option>
+              </select>
+            </div>
+
             <button type="submit" id="add-guest-btn" class="btn btn-primary">+ הוסף למאגר</button>
           </form>
 
           <div id="bulk-import-box" class="bulk-import-box hidden">
+            <div class="bulk-category-row">
+              <div>
+                <label for="bulk-guest-side" class="form-label">שיוך צד לכל המיובאים (אופציונלי)</label>
+                <select id="bulk-guest-side" class="form-control">
+                  <option value="">ללא צד</option>
+                  <option value="groom">חתן</option>
+                  <option value="bride">כלה</option>
+                  <option value="shared">משותף</option>
+                </select>
+              </div>
+              <div>
+                <label for="bulk-guest-category" class="form-label">שיוך קטגוריה לכל המיובאים</label>
+                <select id="bulk-guest-category" class="form-control">
+                  <option value="">ללא קטגוריה</option>
+                </select>
+              </div>
+            </div>
             <label for="bulk-guests-input" class="form-label">
               הדבקת רשימת מוזמנים (שורה לכל מוזמן: שם מלא, טלפון — אפשר להעתיק ישירות מאקסל)
             </label>
@@ -364,6 +468,18 @@
           <div id="ai-results-panel" class="ai-results-panel hidden">
             <div id="ai-bot-bubble" class="ai-bot-bubble"></div>
             <div id="ai-warnings-box" class="ai-warnings-box hidden"></div>
+            <div class="ai-default-category-bar">
+              <span class="ai-default-category-label">🏷️ שיוך מהיר לכל המוזמנים שחולצו:</span>
+              <select id="ai-default-side" class="form-control" aria-label="צד ברירת מחדל למוזמני AI">
+                <option value="">ללא צד</option>
+                <option value="groom">חתן</option>
+                <option value="bride">כלה</option>
+                <option value="shared">משותף</option>
+              </select>
+              <select id="ai-default-category" class="form-control" aria-label="קטגוריה ברירת מחדל למוזמני AI">
+                <option value="">ללא קטגוריה</option>
+              </select>
+            </div>
             <div id="ai-extracted-list" class="ai-extracted-list"></div>
             <div class="ai-confirm-bar">
               <button type="button" id="ai-add-selected-btn" class="btn btn-whatsapp">✓ הוסף מוזמנים מסומנים למאגר</button>
@@ -480,6 +596,9 @@
           <div class="table-toolbar-top">
             <h2 id="guests-heading">מאגר המוזמנים (<span id="visible-count">0</span>)</h2>
             <div class="export-actions">
+              <button type="button" id="table-manage-categories-btn" class="btn btn-secondary btn-sm">
+                🏷️ קטגוריות
+              </button>
               <button type="button" id="export-excel-btn" class="btn btn-secondary btn-sm">
                 📊 הורדה לאקסל
               </button>
@@ -489,8 +608,20 @@
             </div>
           </div>
 
+          <!-- פס סינון מהיר לפי צד (חתן / כלה / משותף) עם ספירות חיות -->
+          <div id="side-filter-bar" class="side-filter-bar" role="group" aria-label="סינון לפי צד">
+            <button type="button" class="side-pill is-active" data-side="">הכל (<span id="side-count-all">0</span>)</button>
+            <button type="button" class="side-pill side-pill-groom" data-side="groom">צד חתן (<span id="side-count-groom">0</span>)</button>
+            <button type="button" class="side-pill side-pill-bride" data-side="bride">צד כלה (<span id="side-count-bride">0</span>)</button>
+            <button type="button" class="side-pill side-pill-shared" data-side="shared">משותף (<span id="side-count-shared">0</span>)</button>
+            <button type="button" class="side-pill" data-side="unassigned">ללא שיוך (<span id="side-count-unassigned">0</span>)</button>
+          </div>
+
           <div class="table-filters">
-            <input type="search" id="search-input" class="form-control search-input" placeholder="חיפוש לפי שם, טלפון או הערה..." aria-label="חיפוש מוזמנים">
+            <input type="search" id="search-input" class="form-control search-input" placeholder="חיפוש לפי שם, טלפון, קטגוריה או הערה..." aria-label="חיפוש מוזמנים">
+            <select id="category-filter" class="form-control filter-select" aria-label="סינון לפי קטגוריה">
+              <option value="">כל הקטגוריות</option>
+            </select>
             <select id="status-filter" class="form-control filter-select" aria-label="סינון לפי סטטוס">
               <option value="">כל הסטטוסים</option>
               <option value="attending">מגיעים</option>
@@ -506,6 +637,13 @@
               <option value="ללא גלוטן">ללא גלוטן</option>
               <option value="אחר">אחר</option>
             </select>
+            <select id="sort-select" class="form-control filter-select" aria-label="מיון רשימה">
+              <option value="newest">מיון: נוספו לאחרונה</option>
+              <option value="category">מיון: צד וקטגוריה</option>
+              <option value="name">מיון: שם (א׳–ת׳)</option>
+              <option value="status">מיון: סטטוס הגעה</option>
+              <option value="headcount">מיון: כמות מגיעים</option>
+            </select>
           </div>
         </div>
 
@@ -514,6 +652,7 @@
             <thead>
               <tr>
                 <th>שם מלא וסטטוס</th>
+                <th>צד וקטגוריה</th>
                 <th>טלפון</th>
                 <th>מבוגרים / ילדים</th>
                 <th>תזונה / הערות</th>

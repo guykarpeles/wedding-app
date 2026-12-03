@@ -103,7 +103,8 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'title', 'adminEmails', 'badge', 'coupleName1', 'coupleName2',
           'subtitle', 'eventDate', 'eventTime', 'venue', 'wazeUrl',
-          'footerText', 'whatsappTemplate', 'rsvpLocked', 'createdAt', 'updatedAt'
+          'footerText', 'whatsappTemplate', 'rsvpLocked',
+          'groomCategories', 'brideCategories', 'createdAt', 'updatedAt'
         ]) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
         data.adminEmails is list && data.adminEmails.size() <= 20 &&
@@ -119,6 +120,8 @@ service cloud.firestore {
         data.footerText is string && data.footerText.size() <= 120 &&
         isOptionalString(data, 'whatsappTemplate', 2000) &&
         isOptionalBool(data, 'rsvpLocked') &&
+        (!('groomCategories' in data) || (data.groomCategories is list && data.groomCategories.size() <= 40)) &&
+        (!('brideCategories' in data) || (data.brideCategories is list && data.brideCategories.size() <= 40)) &&
         isOptionalTimestamp(data, 'createdAt') &&
         isOptionalTimestamp(data, 'updatedAt');
     }
@@ -145,7 +148,7 @@ service cloud.firestore {
     function isValidGuestDoc(data) {
       return hasOnlyAllowedFields([
           'fullName', 'phone', 'inviteToken', 'invitationSent', 'invitedAt',
-          'lastSendError', 'createdAt'
+          'lastSendError', 'side', 'category', 'createdAt'
         ]) &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
@@ -153,6 +156,8 @@ service cloud.firestore {
         data.invitationSent is bool &&
         isOptionalTimestamp(data, 'invitedAt') &&
         isOptionalString(data, 'lastSendError', 300) &&
+        (!('side' in data) || data.side in ['', 'groom', 'bride', 'shared']) &&
+        isOptionalString(data, 'category', 60) &&
         isOptionalTimestamp(data, 'createdAt');
     }
 

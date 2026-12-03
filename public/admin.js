@@ -36,6 +36,9 @@ const RECAPTCHA_ENTERPRISE_SITE_KEY = "6Leb3DsuAAAAALfsw2eps6tS_K544LHj_x28FJjy"
 const DEFAULT_WHATSAPP_TEMPLATE =
   "היי {name}! 💍\nאנחנו מתחתנים ונשמח ממש לחגוג איתך!\nלאישור הגעה מהיר לחץ/י על הקישור האישי שלך:\n{link}";
 const LAST_WEDDING_STORAGE_KEY = "wedding_studio_selected_wedding_id";
+const DEFAULT_GROOM_CATEGORIES = ["משפחה", "חברים מהבית", "חברי הורים", "חברים מהעבודה"];
+const DEFAULT_BRIDE_CATEGORIES = ["משפחה", "חברים מהבית", "חברי הורים", "חברים מהעבודה"];
+const ADD_NEW_CATEGORY_VALUE = "__ADD_NEW__";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDuGGPc1eMYCCIvjPczEcbwSiaVmwhxWpw",
@@ -141,10 +144,28 @@ const editGuestModal = document.getElementById("edit-guest-modal");
 const editGuestForm = document.getElementById("edit-guest-form");
 const editGuestNameInput = document.getElementById("edit-guest-name");
 const editGuestPhoneInput = document.getElementById("edit-guest-phone");
+const editGuestSideSelect = document.getElementById("edit-guest-side");
+const editGuestCategorySelect = document.getElementById("edit-guest-category");
 const editGuestError = document.getElementById("edit-guest-error");
 const editGuestSaveBtn = document.getElementById("edit-guest-save-btn");
 const editGuestCloseBtn = document.getElementById("edit-guest-close-btn");
 const editGuestCancelBtn = document.getElementById("edit-guest-cancel-btn");
+
+// Categories Manager Modal Elements
+const categoriesModal = document.getElementById("categories-modal");
+const categoriesCloseBtn = document.getElementById("categories-close-btn");
+const categoriesDoneBtn = document.getElementById("categories-done-btn");
+const categoriesModalFeedback = document.getElementById("categories-modal-feedback");
+const catGroomCountEl = document.getElementById("cat-groom-count");
+const catBrideCountEl = document.getElementById("cat-bride-count");
+const groomCategoriesListEl = document.getElementById("groom-categories-list");
+const brideCategoriesListEl = document.getElementById("bride-categories-list");
+const addGroomCategoryForm = document.getElementById("add-groom-category-form");
+const newGroomCategoryInput = document.getElementById("new-groom-category-input");
+const addBrideCategoryForm = document.getElementById("add-bride-category-form");
+const newBrideCategoryInput = document.getElementById("new-bride-category-input");
+const openCategoriesBtn = document.getElementById("open-categories-btn");
+const tableManageCategoriesBtn = document.getElementById("table-manage-categories-btn");
 
 // Studio Tabs
 const studioTabButtons = document.querySelectorAll(".studio-tab");
@@ -171,10 +192,14 @@ const statDietaryBreakdown = document.getElementById("stat-dietary-breakdown");
 const addGuestForm = document.getElementById("add-guest-form");
 const newGuestNameInput = document.getElementById("new-guest-name");
 const newGuestPhoneInput = document.getElementById("new-guest-phone");
+const newGuestSideSelect = document.getElementById("new-guest-side");
+const newGuestCategorySelect = document.getElementById("new-guest-category");
 const addGuestBtn = document.getElementById("add-guest-btn");
 const addGuestFeedback = document.getElementById("add-guest-feedback");
 const toggleBulkBtn = document.getElementById("toggle-bulk-btn");
 const bulkImportBox = document.getElementById("bulk-import-box");
+const bulkGuestSideSelect = document.getElementById("bulk-guest-side");
+const bulkGuestCategorySelect = document.getElementById("bulk-guest-category");
 const bulkGuestsInput = document.getElementById("bulk-guests-input");
 const bulkImportBtn = document.getElementById("bulk-import-btn");
 const bulkCancelBtn = document.getElementById("bulk-cancel-btn");
@@ -192,6 +217,8 @@ const aiFeedback = document.getElementById("ai-feedback");
 const aiResultsPanel = document.getElementById("ai-results-panel");
 const aiBotBubble = document.getElementById("ai-bot-bubble");
 const aiWarningsBox = document.getElementById("ai-warnings-box");
+const aiDefaultSideSelect = document.getElementById("ai-default-side");
+const aiDefaultCategorySelect = document.getElementById("ai-default-category");
 const aiExtractedList = document.getElementById("ai-extracted-list");
 const aiAddSelectedBtn = document.getElementById("ai-add-selected-btn");
 const aiDiscardResultsBtn = document.getElementById("ai-discard-results-btn");
@@ -245,9 +272,18 @@ const batchDoneSummary = document.getElementById("batch-done-summary");
 const batchDoneCloseBtn = document.getElementById("batch-done-close-btn");
 
 // Table Elements
+const sideFilterBar = document.getElementById("side-filter-bar");
+const sidePillButtons = sideFilterBar.querySelectorAll(".side-pill");
+const sideCountAllEl = document.getElementById("side-count-all");
+const sideCountGroomEl = document.getElementById("side-count-groom");
+const sideCountBrideEl = document.getElementById("side-count-bride");
+const sideCountSharedEl = document.getElementById("side-count-shared");
+const sideCountUnassignedEl = document.getElementById("side-count-unassigned");
 const searchInput = document.getElementById("search-input");
+const categoryFilter = document.getElementById("category-filter");
 const statusFilter = document.getElementById("status-filter");
 const dietaryFilter = document.getElementById("dietary-filter");
+const sortSelect = document.getElementById("sort-select");
 const visibleCountEl = document.getElementById("visible-count");
 const exportExcelBtn = document.getElementById("export-excel-btn");
 const exportPdfBtn = document.getElementById("export-pdf-btn");
@@ -295,6 +331,7 @@ let engineStatusDoc = null;
 let weddingWaDoc = null;
 let activeJob = null;
 let editingGuest = null;
+let activeSideFilter = ""; // "" | "groom" | "bride" | "shared" | "unassigned"
 
 let aiAttachedFiles = [];
 let aiExtractedCandidates = [];
@@ -432,6 +469,12 @@ function selectWedding(weddingId) {
 
   if (changedWedding) {
     templateTextarea.value = found.whatsappTemplate || DEFAULT_WHATSAPP_TEMPLATE;
+    activeSideFilter = "";
+    categoryFilter.value = "";
+    sortSelect.value = "newest";
+    newGuestSideSelect.value = "";
+    bulkGuestSideSelect.value = "";
+    aiDefaultSideSelect.value = "";
     rawGuests = [];
     invitesByToken = new Map();
     allGuests = [];
@@ -442,9 +485,11 @@ function selectWedding(weddingId) {
     renderInviteMediaUI();
     renderSenderStatus();
     renderActiveJob(null);
+    refreshAllCategoryUI();
     rebuildMergedGuests();
     startActiveWeddingListeners(weddingId);
   } else {
+    refreshAllCategoryUI();
     updateTemplatePreview();
   }
 }
@@ -655,6 +700,8 @@ newWeddingForm.addEventListener("submit", async (event) => {
       adminEmails,
       ...publicFields,
       whatsappTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+      groomCategories: [...DEFAULT_GROOM_CATEGORIES],
+      brideCategories: [...DEFAULT_BRIDE_CATEGORIES],
       createdAt: serverTimestamp()
     });
     await setDoc(doc(db, "weddingPublic", docRef.id), publicFields);
@@ -691,6 +738,336 @@ deleteWeddingBtn.addEventListener("click", async () => {
 });
 
 // =========================================================================
+// ניהול צדדים (חתן / כלה) וקטגוריות מותאמות אישית לכל חתונה
+// =========================================================================
+
+function getSideLabel(side) {
+  if (side === "groom") return "חתן";
+  if (side === "bride") return "כלה";
+  if (side === "shared") return "משותף";
+  return "";
+}
+
+function getSideCategoriesList(side) {
+  const groomList = Array.isArray(currentWeddingDoc?.groomCategories)
+    ? currentWeddingDoc.groomCategories
+    : DEFAULT_GROOM_CATEGORIES;
+  const brideList = Array.isArray(currentWeddingDoc?.brideCategories)
+    ? currentWeddingDoc.brideCategories
+    : DEFAULT_BRIDE_CATEGORIES;
+
+  if (side === "groom") return [...groomList];
+  if (side === "bride") return [...brideList];
+  return Array.from(new Set([...groomList, ...brideList]));
+}
+
+async function addCustomCategoryToSide(side, rawName) {
+  if (!currentWeddingId) return "";
+  const cleanName = String(rawName || "").trim().slice(0, 60);
+  if (!cleanName) return "";
+
+  const targetSide = side === "bride" ? "bride" : "groom";
+  const fieldName = targetSide === "bride" ? "brideCategories" : "groomCategories";
+  const currentList = getSideCategoriesList(targetSide);
+
+  if (currentList.includes(cleanName)) return cleanName;
+  if (currentList.length >= 40) {
+    alert("ניתן להוסיף עד 40 קטגוריות לכל צד.");
+    return "";
+  }
+
+  const nextList = [...currentList, cleanName];
+  await updateDoc(doc(db, "weddings", currentWeddingId), {
+    [fieldName]: nextList,
+    updatedAt: serverTimestamp()
+  });
+  if (currentWeddingDoc) currentWeddingDoc[fieldName] = nextList;
+  refreshAllCategoryUI();
+  return cleanName;
+}
+
+async function removeCustomCategoryFromSide(side, categoryName) {
+  if (!currentWeddingId) return;
+  const targetSide = side === "bride" ? "bride" : "groom";
+  const fieldName = targetSide === "bride" ? "brideCategories" : "groomCategories";
+  const currentList = getSideCategoriesList(targetSide);
+  const nextList = currentList.filter((c) => c !== categoryName);
+
+  await updateDoc(doc(db, "weddings", currentWeddingId), {
+    [fieldName]: nextList,
+    updatedAt: serverTimestamp()
+  });
+  if (currentWeddingDoc) currentWeddingDoc[fieldName] = nextList;
+  refreshAllCategoryUI();
+}
+
+function populateCategorySelect(selectEl, side, selectedValue = "", includeAddNew = true) {
+  if (!selectEl) return;
+  const prev = selectedValue !== undefined && selectedValue !== null ? selectedValue : selectEl.value;
+  const optionsList = getSideCategoriesList(side);
+
+  // Include any categories already used by guests on this side so nothing disappears
+  allGuests.forEach((g) => {
+    if (g.category && (!side || g.side === side) && !optionsList.includes(g.category)) {
+      optionsList.push(g.category);
+    }
+  });
+  if (prev && prev !== ADD_NEW_CATEGORY_VALUE && !optionsList.includes(prev)) {
+    optionsList.push(prev);
+  }
+
+  selectEl.innerHTML = "";
+  const emptyOpt = document.createElement("option");
+  emptyOpt.value = "";
+  emptyOpt.textContent = "ללא קטגוריה";
+  selectEl.appendChild(emptyOpt);
+
+  optionsList.forEach((cat) => {
+    const opt = document.createElement("option");
+    opt.value = cat;
+    opt.textContent = cat;
+    selectEl.appendChild(opt);
+  });
+
+  if (includeAddNew) {
+    const addOpt = document.createElement("option");
+    addOpt.value = ADD_NEW_CATEGORY_VALUE;
+    addOpt.textContent = "+ הוסף קטגוריה חדשה...";
+    selectEl.appendChild(addOpt);
+  }
+
+  selectEl.value = prev && prev !== ADD_NEW_CATEGORY_VALUE ? prev : "";
+}
+
+function wireSideAndCategoryPair(sideSelectEl, catSelectEl, onChangeCallback) {
+  let lastValidCat = "";
+  sideSelectEl.addEventListener("change", () => {
+    const currentCat = catSelectEl.value === ADD_NEW_CATEGORY_VALUE ? "" : catSelectEl.value;
+    populateCategorySelect(catSelectEl, sideSelectEl.value, currentCat, true);
+    lastValidCat = catSelectEl.value;
+    if (onChangeCallback) onChangeCallback();
+  });
+
+  catSelectEl.addEventListener("change", async () => {
+    if (catSelectEl.value === ADD_NEW_CATEGORY_VALUE) {
+      const targetSide = sideSelectEl.value === "bride" ? "bride" : "groom";
+      const sideHebrew = targetSide === "bride" ? "צד כלה" : "צד חתן";
+      const entered = window.prompt(`שם הקטגוריה החדשה להוספה תחת ${sideHebrew}:`);
+      const clean = String(entered || "").trim().slice(0, 60);
+      if (!clean) {
+        catSelectEl.value = lastValidCat;
+        return;
+      }
+      try {
+        if (!sideSelectEl.value) sideSelectEl.value = targetSide;
+        const created = await addCustomCategoryToSide(targetSide, clean);
+        populateCategorySelect(catSelectEl, sideSelectEl.value, created, true);
+        catSelectEl.value = created;
+        lastValidCat = created;
+        if (onChangeCallback) onChangeCallback();
+      } catch (err) {
+        console.error("Inline add category error:", err);
+        alert("לא ניתן היה לשמור את הקטגוריה החדשה.");
+        catSelectEl.value = lastValidCat;
+      }
+    } else {
+      lastValidCat = catSelectEl.value;
+      if (onChangeCallback) onChangeCallback();
+    }
+  });
+}
+
+function renderCategoriesManager() {
+  const renderSideList = (side, containerEl) => {
+    containerEl.innerHTML = "";
+    const list = getSideCategoriesList(side);
+    if (list.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "field-hint";
+      empty.textContent = "אין עדיין קטגוריות לצד זה. הוסיפו למטה!";
+      containerEl.appendChild(empty);
+      return;
+    }
+
+    list.forEach((cat) => {
+      const count = allGuests.filter((g) => g.side === side && g.category === cat).length;
+      const chip = document.createElement("span");
+      chip.className = "category-chip";
+
+      const label = document.createElement("span");
+      label.textContent = cat;
+
+      const countSpan = document.createElement("span");
+      countSpan.className = "category-chip-count";
+      countSpan.textContent = `(${count})`;
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "category-chip-remove";
+      removeBtn.setAttribute("aria-label", `הסר קטגוריה ${cat}`);
+      removeBtn.textContent = "×";
+      removeBtn.addEventListener("click", async () => {
+        categoriesModalFeedback.classList.add("hidden");
+        try {
+          await removeCustomCategoryFromSide(side, cat);
+        } catch (err) {
+          console.error("Remove category error:", err);
+          showFeedback(categoriesModalFeedback, "שגיאה בהסרת הקטגוריה.", true);
+        }
+      });
+
+      chip.append(label, countSpan, removeBtn);
+      containerEl.appendChild(chip);
+    });
+  };
+
+  const groomGuests = allGuests.filter((g) => g.side === "groom").length;
+  const brideGuests = allGuests.filter((g) => g.side === "bride").length;
+  catGroomCountEl.textContent = `${groomGuests} מוזמנים`;
+  catBrideCountEl.textContent = `${brideGuests} מוזמנים`;
+
+  renderSideList("groom", groomCategoriesListEl);
+  renderSideList("bride", brideCategoriesListEl);
+}
+
+function renderSideAndCategoryFilters() {
+  let groom = 0, bride = 0, shared = 0, unassigned = 0;
+  allGuests.forEach((g) => {
+    if (g.side === "groom") groom += 1;
+    else if (g.side === "bride") bride += 1;
+    else if (g.side === "shared") shared += 1;
+    else unassigned += 1;
+  });
+
+  sideCountAllEl.textContent = allGuests.length.toLocaleString("he-IL");
+  sideCountGroomEl.textContent = groom.toLocaleString("he-IL");
+  sideCountBrideEl.textContent = bride.toLocaleString("he-IL");
+  sideCountSharedEl.textContent = shared.toLocaleString("he-IL");
+  sideCountUnassignedEl.textContent = unassigned.toLocaleString("he-IL");
+
+  sidePillButtons.forEach((btn) => {
+    btn.classList.toggle("is-active", (btn.dataset.side || "") === activeSideFilter);
+  });
+
+  // Update category filter dropdown for the currently selected side
+  const prevCat = categoryFilter.value;
+  const relevantSide = activeSideFilter === "groom" || activeSideFilter === "bride" ? activeSideFilter : "";
+  const categoriesSet = new Set(getSideCategoriesList(relevantSide));
+  allGuests.forEach((g) => {
+    if (!g.category) return;
+    if (activeSideFilter === "groom" && g.side !== "groom") return;
+    if (activeSideFilter === "bride" && g.side !== "bride") return;
+    if (activeSideFilter === "shared" && g.side !== "shared") return;
+    if (activeSideFilter === "unassigned" && g.side) return;
+    categoriesSet.add(g.category);
+  });
+
+  categoryFilter.innerHTML = "";
+  const allOpt = document.createElement("option");
+  allOpt.value = "";
+  allOpt.textContent = "כל הקטגוריות";
+  categoryFilter.appendChild(allOpt);
+
+  Array.from(categoriesSet).forEach((cat) => {
+    const count = allGuests.filter((g) => {
+      if (activeSideFilter === "groom" && g.side !== "groom") return false;
+      if (activeSideFilter === "bride" && g.side !== "bride") return false;
+      if (activeSideFilter === "shared" && g.side !== "shared") return false;
+      if (activeSideFilter === "unassigned" && g.side) return false;
+      return g.category === cat;
+    }).length;
+    const opt = document.createElement("option");
+    opt.value = cat;
+    opt.textContent = `${cat} (${count})`;
+    categoryFilter.appendChild(opt);
+  });
+
+  const noneOpt = document.createElement("option");
+  noneOpt.value = "__NONE__";
+  noneOpt.textContent = "ללא קטגוריה";
+  categoryFilter.appendChild(noneOpt);
+
+  if (prevCat && (prevCat === "__NONE__" || categoriesSet.has(prevCat))) {
+    categoryFilter.value = prevCat;
+  } else {
+    categoryFilter.value = "";
+  }
+}
+
+function refreshAllCategoryUI() {
+  populateCategorySelect(newGuestCategorySelect, newGuestSideSelect.value, newGuestCategorySelect.value, true);
+  populateCategorySelect(bulkGuestCategorySelect, bulkGuestSideSelect.value, bulkGuestCategorySelect.value, true);
+  populateCategorySelect(aiDefaultCategorySelect, aiDefaultSideSelect.value, aiDefaultCategorySelect.value, true);
+  if (!editGuestModal.classList.contains("hidden")) {
+    populateCategorySelect(editGuestCategorySelect, editGuestSideSelect.value, editGuestCategorySelect.value, true);
+  }
+  renderCategoriesManager();
+  renderSideAndCategoryFilters();
+}
+
+function openCategoriesModal() {
+  categoriesModalFeedback.classList.add("hidden");
+  renderCategoriesManager();
+  categoriesModal.classList.remove("hidden");
+}
+
+function closeCategoriesModal() {
+  categoriesModal.classList.add("hidden");
+}
+
+openCategoriesBtn.addEventListener("click", openCategoriesModal);
+tableManageCategoriesBtn.addEventListener("click", openCategoriesModal);
+categoriesCloseBtn.addEventListener("click", closeCategoriesModal);
+categoriesDoneBtn.addEventListener("click", closeCategoriesModal);
+categoriesModal.addEventListener("click", (e) => {
+  if (e.target === categoriesModal) closeCategoriesModal();
+});
+
+async function handleAddCategoryFormSubmit(event, side, inputEl) {
+  event.preventDefault();
+  categoriesModalFeedback.classList.add("hidden");
+  const name = inputEl.value.trim();
+  if (!name) return;
+  try {
+    const existing = getSideCategoriesList(side);
+    if (existing.includes(name)) {
+      showFeedback(categoriesModalFeedback, `הקטגוריה "${name}" כבר קיימת תחת צד ${getSideLabel(side)}.`, true);
+      return;
+    }
+    await addCustomCategoryToSide(side, name);
+    inputEl.value = "";
+    inputEl.focus();
+    showFeedback(categoriesModalFeedback, `הקטגוריה "${name}" נוספה תחת צד ${getSideLabel(side)}!`, false);
+  } catch (err) {
+    console.error("Add category error:", err);
+    showFeedback(categoriesModalFeedback, "שגיאה בהוספת הקטגוריה.", true);
+  }
+}
+
+addGroomCategoryForm.addEventListener("submit", (e) => handleAddCategoryFormSubmit(e, "groom", newGroomCategoryInput));
+addBrideCategoryForm.addEventListener("submit", (e) => handleAddCategoryFormSubmit(e, "bride", newBrideCategoryInput));
+
+wireSideAndCategoryPair(newGuestSideSelect, newGuestCategorySelect);
+wireSideAndCategoryPair(bulkGuestSideSelect, bulkGuestCategorySelect);
+wireSideAndCategoryPair(editGuestSideSelect, editGuestCategorySelect);
+wireSideAndCategoryPair(aiDefaultSideSelect, aiDefaultCategorySelect, () => {
+  const defSide = aiDefaultSideSelect.value || "";
+  const defCat = aiDefaultCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (aiDefaultCategorySelect.value || "");
+  aiExtractedCandidates.forEach((c) => {
+    c.side = defSide;
+    c.category = defCat;
+  });
+});
+
+sidePillButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeSideFilter = btn.dataset.side || "";
+    renderSideAndCategoryFilters();
+    renderGuestsTable();
+  });
+});
+
+// =========================================================================
 // איחוד מוזמנים + הוספה + עריכה + מחיקה
 // =========================================================================
 
@@ -699,6 +1076,8 @@ function rebuildMergedGuests() {
     const invite = guest.inviteToken ? invitesByToken.get(guest.inviteToken) : null;
     return {
       ...guest,
+      side: guest.side || "",
+      category: guest.category || "",
       status: invite?.status || "pending",
       adultsCount: invite ? Number(invite.adultsCount) || 0 : 0,
       childrenCount: invite ? Number(invite.childrenCount) || 0 : 0,
@@ -709,13 +1088,17 @@ function rebuildMergedGuests() {
   });
 
   renderSummaryCards(allGuests);
+  renderCategoriesManager();
+  renderSideAndCategoryFilters();
   updateTemplatePreview();
   renderGuestsTable();
 }
 
-async function createGuestRecord(fullName, phone) {
+async function createGuestRecord(fullName, phone, side = "", category = "") {
   if (!currentWeddingId) throw new Error("לא נבחרה חתונה");
   const inviteToken = generateSecureToken();
+  const cleanSide = ["groom", "bride", "shared"].includes(side) ? side : "";
+  const cleanCategory = String(category || "").trim().slice(0, 60);
 
   await setDoc(doc(db, "weddings", currentWeddingId, "invites", inviteToken), {
     displayName: fullName,
@@ -730,6 +1113,8 @@ async function createGuestRecord(fullName, phone) {
   await addDoc(collection(db, "weddings", currentWeddingId, "guests"), {
     fullName,
     phone,
+    side: cleanSide,
+    category: cleanCategory,
     inviteToken,
     invitationSent: false,
     invitedAt: null,
@@ -767,8 +1152,11 @@ addGuestForm.addEventListener("submit", async (event) => {
   addGuestBtn.disabled = true;
   addGuestBtn.textContent = "מוסיף...";
 
+  const side = newGuestSideSelect.value || "";
+  const category = newGuestCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (newGuestCategorySelect.value || "");
+
   try {
-    await createGuestRecord(fullName, phone);
+    await createGuestRecord(fullName, phone, side, category);
     newGuestNameInput.value = "";
     newGuestPhoneInput.value = "";
     newGuestNameInput.focus();
@@ -827,8 +1215,11 @@ bulkImportBtn.addEventListener("click", async () => {
   bulkImportBtn.disabled = true;
   bulkImportBtn.textContent = `מייבא ${toAdd.length} מוזמנים...`;
 
+  const bulkSide = bulkGuestSideSelect.value || "";
+  const bulkCategory = bulkGuestCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (bulkGuestCategorySelect.value || "");
+
   try {
-    await Promise.all(toAdd.map((item) => createGuestRecord(item.name, item.phone)));
+    await Promise.all(toAdd.map((item) => createGuestRecord(item.name, item.phone, bulkSide, bulkCategory)));
     bulkGuestsInput.value = "";
     bulkImportBox.classList.add("hidden");
     const skipMsg = skippedCount > 0 ? ` (${skippedCount} דולגו)` : "";
@@ -1093,6 +1484,8 @@ aiAnalyzeBtn.addEventListener("click", async () => {
     const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
     const seenInBatch = new Set();
 
+    const defaultAiSide = aiDefaultSideSelect.value || "";
+    const defaultAiCategory = aiDefaultCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (aiDefaultCategorySelect.value || "");
     aiExtractedCandidates = [];
     for (const entry of parsed.guests || []) {
       const cleanName = String(entry.fullName || "").trim();
@@ -1105,6 +1498,8 @@ aiAnalyzeBtn.addEventListener("click", async () => {
       aiExtractedCandidates.push({
         fullName: cleanName,
         phone: cleanPhone,
+        side: defaultAiSide,
+        category: defaultAiCategory,
         isDuplicate,
         selected: cleanName.length >= 2 && isValidIsraeliPhone(cleanPhone) && !isDuplicate
       });
@@ -1133,7 +1528,7 @@ aiAddSelectedBtn.addEventListener("click", async () => {
     const norm = formatPhoneForWhatsApp(phone);
     if (name.length < 2 || !isValidIsraeliPhone(phone) || existingPhones.has(norm)) { skipped += 1; continue; }
     existingPhones.add(norm);
-    toCreate.push({ name, phone });
+    toCreate.push({ name, phone, side: c.side || "", category: c.category || "" });
   }
 
   if (toCreate.length === 0) {
@@ -1145,7 +1540,7 @@ aiAddSelectedBtn.addEventListener("click", async () => {
   aiAddSelectedBtn.textContent = `מוסיף ${toCreate.length} מוזמנים...`;
 
   try {
-    await Promise.all(toCreate.map((item) => createGuestRecord(item.name, item.phone)));
+    await Promise.all(toCreate.map((item) => createGuestRecord(item.name, item.phone, item.side, item.category)));
     const skippedNote = skipped > 0 ? ` (${skipped} דולגו)` : "";
     clearAiWorkspace();
     showFeedback(aiFeedback, `מעולה! הבוט הוסיף ${toCreate.length} מוזמנים למאגר בהצלחה${skippedNote}!`, false);
@@ -1627,13 +2022,63 @@ function getFilteredGuests() {
   const q = searchInput.value.trim().toLowerCase();
   const st = statusFilter.value;
   const dt = dietaryFilter.value;
-  return allGuests.filter((g) => {
+  const cat = categoryFilter.value;
+  const sortMode = sortSelect.value || "newest";
+
+  const filtered = allGuests.filter((g) => {
     const status = g.status || "pending";
+    if (activeSideFilter === "unassigned") {
+      if (g.side) return false;
+    } else if (activeSideFilter) {
+      if (g.side !== activeSideFilter) return false;
+    }
+
+    if (cat === "__NONE__") {
+      if (g.category) return false;
+    } else if (cat) {
+      if (g.category !== cat) return false;
+    }
+
     if (st === "unsent") { if (g.invitationSent) return false; }
     else if (st && status !== st) return false;
     if (dt && (status !== "attending" || (g.dietary || "ללא הגבלה") !== dt)) return false;
     if (!q) return true;
-    return [g.fullName, g.phone, g.dietary, g.notes].join(" ").toLowerCase().includes(q);
+    return [g.fullName, g.phone, getSideLabel(g.side), g.category, g.dietary, g.notes]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
+  if (sortMode === "newest") return filtered;
+
+  const sideOrder = { groom: 0, bride: 1, shared: 2, "": 3 };
+  const statusOrder = { attending: 0, pending: 1, declined: 2 };
+
+  return [...filtered].sort((a, b) => {
+    if (sortMode === "category") {
+      const sDiff = (sideOrder[a.side || ""] ?? 3) - (sideOrder[b.side || ""] ?? 3);
+      if (sDiff !== 0) return sDiff;
+      const catA = a.category || "\uFFFF";
+      const catB = b.category || "\uFFFF";
+      const cDiff = catA.localeCompare(catB, "he");
+      if (cDiff !== 0) return cDiff;
+      return (a.fullName || "").localeCompare(b.fullName || "", "he");
+    }
+    if (sortMode === "name") {
+      return (a.fullName || "").localeCompare(b.fullName || "", "he");
+    }
+    if (sortMode === "status") {
+      const stDiff = (statusOrder[a.status || "pending"] ?? 1) - (statusOrder[b.status || "pending"] ?? 1);
+      if (stDiff !== 0) return stDiff;
+      return (a.fullName || "").localeCompare(b.fullName || "", "he");
+    }
+    if (sortMode === "headcount") {
+      const hA = a.status === "attending" ? (Number(a.adultsCount) || 0) + (Number(a.childrenCount) || 0) : -1;
+      const hB = b.status === "attending" ? (Number(b.adultsCount) || 0) + (Number(b.childrenCount) || 0) : -1;
+      if (hB !== hA) return hB - hA;
+      return (a.fullName || "").localeCompare(b.fullName || "", "he");
+    }
+    return 0;
   });
 }
 
@@ -1692,6 +2137,31 @@ function renderGuestsTable() {
       nameWrap.appendChild(errTag);
     }
     tdName.appendChild(nameWrap);
+
+    const tdCategory = document.createElement("td");
+    tdCategory.dataset.label = "צד וקטגוריה";
+    if (guest.side || guest.category) {
+      const catWrap = document.createElement("div");
+      catWrap.className = "guest-cat-wrap";
+      if (guest.side) {
+        const sideBadge = document.createElement("span");
+        sideBadge.className = `side-badge side-badge-${guest.side}`;
+        sideBadge.textContent = getSideLabel(guest.side);
+        catWrap.appendChild(sideBadge);
+      }
+      if (guest.category) {
+        const catTag = document.createElement("span");
+        catTag.className = "category-sub-tag";
+        catTag.textContent = guest.category;
+        catWrap.appendChild(catTag);
+      }
+      tdCategory.appendChild(catWrap);
+    } else {
+      const mutedCat = document.createElement("span");
+      mutedCat.className = "guests-count-muted";
+      mutedCat.textContent = "—";
+      tdCategory.appendChild(mutedCat);
+    }
 
     const tdPhone = document.createElement("td");
     tdPhone.dataset.label = "טלפון";
@@ -1768,7 +2238,7 @@ function renderGuestsTable() {
     actionsDiv.append(waLink, editBtn, copyBtn, deleteBtn);
     tdActions.appendChild(actionsDiv);
 
-    tr.append(tdName, tdPhone, tdCounts, tdDietary, tdActions);
+    tr.append(tdName, tdCategory, tdPhone, tdCounts, tdDietary, tdActions);
     fragment.appendChild(tr);
   });
   guestsTbody.appendChild(fragment);
@@ -1778,6 +2248,8 @@ function openEditGuestModal(guest) {
   editingGuest = guest;
   editGuestNameInput.value = guest.fullName || "";
   editGuestPhoneInput.value = guest.phone || "";
+  editGuestSideSelect.value = guest.side || "";
+  populateCategorySelect(editGuestCategorySelect, guest.side || "", guest.category || "", true);
   editGuestError.classList.add("hidden");
   editGuestSaveBtn.disabled = false;
   editGuestSaveBtn.textContent = "שמור שינויים";
@@ -1812,7 +2284,9 @@ editGuestForm.addEventListener("submit", async (event) => {
   editGuestSaveBtn.disabled = true;
   editGuestSaveBtn.textContent = "שומר...";
   try {
-    const updates = { fullName, phone };
+    const side = editGuestSideSelect.value || "";
+    const category = editGuestCategorySelect.value === ADD_NEW_CATEGORY_VALUE ? "" : (editGuestCategorySelect.value || "");
+    const updates = { fullName, phone, side, category };
     if (formatPhoneForWhatsApp(editingGuest.phone) !== norm) updates.lastSendError = "";
     await updateDoc(doc(db, "weddings", currentWeddingId, "guests", editingGuest.id), updates);
     if (editingGuest.inviteToken) {
@@ -1847,8 +2321,10 @@ async function handleDeleteGuest(guest, btn) {
 }
 
 searchInput.addEventListener("input", renderGuestsTable);
+categoryFilter.addEventListener("change", renderGuestsTable);
 statusFilter.addEventListener("change", renderGuestsTable);
 dietaryFilter.addEventListener("change", renderGuestsTable);
+sortSelect.addEventListener("change", renderGuestsTable);
 
 // =========================================================================
 // ייצוא רשימת המוזמנים לקובץ אקסל (Excel UTF-8 BOM CSV) ו-PDF מעוצב בעברית
@@ -1896,6 +2372,8 @@ exportExcelBtn.addEventListener("click", () => {
 
   const headers = [
     "שם מלא",
+    "צד",
+    "קטגוריה",
     "טלפון",
     "סטטוס הגעה",
     "מבוגרים",
@@ -1918,6 +2396,8 @@ exportExcelBtn.addEventListener("click", () => {
 
     return [
       g.fullName || "",
+      getSideLabel(g.side),
+      g.category || "",
       g.phone || "",
       getStatusHebrew(g.status),
       adults,
@@ -1931,6 +2411,8 @@ exportExcelBtn.addEventListener("click", () => {
 
   const summaryRow = [
     `סה״כ (${list.length} רשומות)`,
+    "",
+    "",
     "",
     "",
     sumAdults,
@@ -1992,10 +2474,14 @@ exportPdfBtn.addEventListener("click", () => {
     const statusClass =
       st === "attending" ? "st-yes" : st === "declined" ? "st-no" : "st-wait";
 
+    const sideText = getSideLabel(g.side);
+    const catParts = [sideText, g.category].filter(Boolean).map(escapeHtml).join(" • ");
+
     return `
       <tr>
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(g.fullName || "")}</strong></td>
+        <td>${catParts || "—"}</td>
         <td dir="ltr" style="text-align:left;">${escapeHtml(g.phone || "")}</td>
         <td><span class="badge ${statusClass}">${escapeHtml(getStatusHebrew(st))}</span></td>
         <td>${isAttending ? adults : "—"}</td>
@@ -2089,6 +2575,7 @@ tr:nth-child(even) td { background: #fcfaf6; }
   <tr>
     <th style="width: 30px;">#</th>
     <th>שם מלא</th>
+    <th>צד וקטגוריה</th>
     <th>טלפון</th>
     <th>סטטוס</th>
     <th>מבוגרים</th>
