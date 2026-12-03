@@ -86,14 +86,50 @@ const guestExtractionSchema = Schema.object({
   required: ["summary", "guests", "warnings"]
 });
 
-const guestExtractorModel = getGenerativeModel(ai, {
-  model: "gemini-3.8-flash",
-  generationConfig: {
-    temperature: 0.1,
-    responseMimeType: "application/json",
-    responseSchema: guestExtractionSchema
+const AI_EXTRACTOR_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite-preview"
+];
+
+function getGuestExtractorModel(modelName) {
+  return getGenerativeModel(ai, {
+    model: modelName,
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: "application/json",
+      responseSchema: guestExtractionSchema
+    }
+  });
+}
+
+async function generateGuestExtractionWithFallback(parts) {
+  let lastError = null;
+  for (let i = 0; i < AI_EXTRACTOR_MODELS.length; i++) {
+    const modelName = AI_EXTRACTOR_MODELS[i];
+    try {
+      const model = getGuestExtractorModel(modelName);
+      return await model.generateContent(parts);
+    } catch (err) {
+      lastError = err;
+      const msg = String(err?.message || "").toLowerCase();
+      const isRetryable =
+        msg.includes("500") ||
+        msg.includes("503") ||
+        msg.includes("429") ||
+        msg.includes("high demand") ||
+        msg.includes("overloaded") ||
+        msg.includes("unavailable") ||
+        msg.includes("resource_exhausted") ||
+        msg.includes("internal");
+      console.warn(`AI model ${modelName} failed:`, err?.message || err);
+      if (!isRetryable || i === AI_EXTRACTOR_MODELS.length - 1) {
+        throw err;
+      }
+    }
   }
-});
+  throw lastError;
+}
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
@@ -2009,7 +2045,7 @@ aiAnalyzeBtn.addEventListener("click", async () => {
       }
     }
 
-    const result = await guestExtractorModel.generateContent(parts);
+    const result = await generateGuestExtractionWithFallback(parts);
     const parsed = JSON.parse(result.response.text());
     const existingPhones = new Set(allGuests.map((g) => formatPhoneForWhatsApp(g.phone)));
     const seenInBatch = new Set();
